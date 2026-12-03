@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -49,7 +49,7 @@ jobs:
           [ -f .gitleaks.toml ] && config_arg="--config .gitleaks.toml"
           "$RUNNER_TEMP/gitleaks" git $config_arg --redact --no-banner --report-format sarif --report-path "$RUNNER_TEMP/gitleaks.sarif" .
       - if: failure() && steps.gitleaks.outcome == 'failure'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gitleaks-report
           path: ${{ runner.temp }}/gitleaks.sarif
