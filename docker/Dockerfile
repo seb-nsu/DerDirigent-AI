@@ -9,7 +9,7 @@
 # CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`), never through mounted
 # folders of the machine. After the first build, pin the version from `claude --version`
 # below so a run stays traceable; when raising it, change the version here and in the image name.
-FROM node:22-bookworm-slim
+FROM node:25-bookworm-slim
 
 ARG CLAUDE_CODE_VERSION=latest
 
