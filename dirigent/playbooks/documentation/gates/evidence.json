@@ -1,0 +1,24 @@
+{
+  "trigger": "write",
+  "kind": "code",
+  "provided": [
+    "check command from the project file of the main branch",
+    "diff since the start of the package",
+    "required files"
+  ],
+  "check": {
+    "check_command": true,
+    "diff_in_write_area": true,
+    "no_work_is_red": true,
+    "check_config_mark": true,
+    "required_files": []
+  },
+  "verdicts": [
+    "passed",
+    "failed"
+  ],
+  "way_back": {
+    "passed": "next",
+    "failed": "write"
+  }
+}

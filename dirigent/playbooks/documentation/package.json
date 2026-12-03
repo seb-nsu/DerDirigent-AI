@@ -1,0 +1,26 @@
+{
+  "name": "documentation",
+  "version": "1",
+  "description": "Package run for documentation: writing, evidence gate (check command, for example building the docs or checking links), review for facts, clarity and guard rails, acceptance, pull request, your confirmation and your merge.",
+  "max_rounds": 3,
+  "stages": [
+    {"name": "write", "type": "execution", "roles": ["author"],
+     "write_area": ["docs/**", "**/*.md", "**/*.rst", "**/*.adoc", "**/*.txt", "mkdocs.yml", "**/img/**", "**/images/**"],
+     "rework": true},
+    {"name": "evidence", "type": "gate", "gate": "evidence"},
+    {"name": "review", "type": "verdict", "gate": "review", "roles": ["facts", "clarity", "guardrails"],
+     "specialist_roles": true, "parallel": true},
+    {"name": "acceptance", "type": "verdict", "gate": "acceptance", "roles": ["reality-checker"], "other_model_as": "write"},
+    {"name": "pull_request", "type": "external_effect", "action": "pull_request"},
+    {"name": "confirm", "type": "human", "kind": "you", "hold": "acceptance_confirm"},
+    {"name": "merge", "type": "human", "kind": "you", "hold": "merge"}
+  ],
+  "roles": {
+    "author": {"text": "roles/author.md", "capabilities": ["files", "commands"]},
+    "facts": {"text": "roles/facts.md", "capabilities": ["read"]},
+    "clarity": {"text": "roles/clarity.md", "capabilities": ["read"]},
+    "guardrails": {"text": "roles/guardrails.md", "capabilities": ["read"]},
+    "reality-checker": {"text": "roles/reality-checker.md", "capabilities": ["read"], "source": "agents/reality-checker.md"}
+  },
+  "check_config": ["mkdocs.yml", "conf.py", ".markdownlint*", ".vale.ini", ".github/workflows/**", "Makefile", "package.json", "pyproject.toml"]
+}

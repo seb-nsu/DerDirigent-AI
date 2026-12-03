@@ -1,0 +1,30 @@
+{
+  "version": "1",
+  "price_date": null,
+  "notice": "Sample catalog. Prices are missing on purpose: please enter them with the date of the price list before cost comparisons (DI-08) are computed. New entries only after a comparison run (dirigent comparison). Check for each provider which project content it may see before you enter it.",
+  "base_values": {
+    "*": "standard",
+    "tests": "standard",
+    "implementation": "standard",
+    "review": "cheap",
+    "acceptance": "strong"
+  },
+  "executor": {
+    "claude-code": {"environment": ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX"], "required": []},
+    "opencode": {"environment": ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"], "required": []},
+    "codex": {"environment": ["OPENAI_API_KEY", "CODEX_HOME"], "required": []},
+    "model-api": {"environment": ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"], "required": []},
+    "human": {"environment": [], "required": []},
+    "script": {"environment": [], "required": []},
+    "mock": {"environment": [], "required": []}
+  },
+  "entries": [
+    {"name": "claude-code-cheap", "tier": "cheap", "executor": "claude-code", "model": "claude-haiku-5-5", "provider": "anthropic", "projects": ["*"], "private_allowed": true},
+    {"name": "api-cheap", "tier": "cheap", "executor": "model-api", "model": "claude-haiku-5-5", "provider": "anthropic", "projects": ["*"], "private_allowed": true},
+    {"name": "claude-code-standard", "tier": "standard", "executor": "claude-code", "model": "claude-sonnet-5-5", "provider": "anthropic", "projects": ["*"], "private_allowed": true},
+    {"name": "opencode-standard", "tier": "standard", "executor": "opencode", "model": "provider-a/model-x", "provider": "provider-a", "projects": [], "private_allowed": false},
+    {"name": "codex-standard", "tier": "standard", "executor": "codex", "model": null, "provider": "openai", "projects": [], "private_allowed": false},
+    {"name": "claude-code-strong", "tier": "strong", "executor": "claude-code", "model": "claude-opus-5-5", "provider": "anthropic", "projects": ["*"], "private_allowed": true},
+    {"name": "api-strong", "tier": "strong", "executor": "model-api", "model": "claude-opus-5-5", "provider": "anthropic", "projects": ["*"], "private_allowed": true}
+  ]
+}

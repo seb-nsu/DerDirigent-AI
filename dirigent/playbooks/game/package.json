@@ -1,0 +1,37 @@
+{
+  "name": "game",
+  "version": "1",
+  "description": "Package run for games: rules of the specification first as tests, implementation, evidence gate, review by game roles, acceptance, your playtest, pull request, your confirmation and your merge.",
+  "source": "Roles after the role set for Godot games and the skills for game design and game production of a Claude Code plugin; perspective of the specialist roles from agency-agents (MIT)",
+  "max_rounds": 3,
+  "stages": [
+    {"name": "tests", "type": "execution", "roles": ["test_author"],
+     "write_area": ["tests/**", "test/**", "**/test_*.gd", "**/*_test.gd", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]},
+    {"name": "implementation", "type": "execution", "roles": ["implementer"], "write_area": ["**"], "rework": true},
+    {"name": "evidence", "type": "gate", "gate": "evidence"},
+    {"name": "review", "type": "verdict", "gate": "review",
+     "roles": ["game-designer", "gameplay-scripter", "level-designer", "narrative-designer", "technical-artist"],
+     "specialist_roles": true, "parallel": true, "recheck": "delta"},
+    {"name": "acceptance", "type": "verdict", "gate": "acceptance", "roles": ["reality-checker"], "other_model_as": "implementation"},
+    {"name": "playtest", "type": "human", "kind": "you", "hold": "playtest",
+     "text": "Not yet played by any human: play the branch and approve when it feels right",
+     "needs": "play the branch, then dirigent approve (findings as new packages in the backlog)"},
+    {"name": "pull_request", "type": "external_effect", "action": "pull_request"},
+    {"name": "confirm", "type": "human", "kind": "you", "hold": "acceptance_confirm"},
+    {"name": "merge", "type": "human", "kind": "you", "hold": "merge"}
+  ],
+  "roles": {
+    "test_author": {"text": "roles/test_author.md", "capabilities": ["files", "commands"]},
+    "implementer": {"text": "roles/implementer.md", "working_method": "working_method/implementer.md", "capabilities": ["files", "commands"]},
+    "game-designer": {"text": "roles/game-designer.md", "capabilities": ["read"], "source": "plugins/workflow-spiel/agents/game-designer.md"},
+    "gameplay-scripter": {"text": "roles/gameplay-scripter.md", "capabilities": ["read"], "source": "plugins/workflow-spiel/agents/godot-gameplay-scripter.md"},
+    "level-designer": {"text": "roles/level-designer.md", "capabilities": ["read"], "source": "plugins/workflow-spiel/agents/level-designer.md"},
+    "narrative-designer": {"text": "roles/narrative-designer.md", "capabilities": ["read"], "source": "plugins/workflow-spiel/agents/narrative-designer.md"},
+    "technical-artist": {"text": "roles/technical-artist.md", "capabilities": ["read"], "source": "plugins/workflow-spiel/agents/technical-artist.md"},
+    "reality-checker": {"text": "roles/reality-checker.md", "capabilities": ["read"], "source": "agents/reality-checker.md"}
+  },
+  "check_config": [
+    "tests/**", "test/**", "**/test_*.gd", "**/*_test.gd", "**/test_*.py", "**/*_test.py", "**/conftest.py",
+    ".gutconfig.json", "addons/good/**", "addons/gdUnit4/**", "pyproject.toml", "package.json", ".github/workflows/**", "Makefile"
+  ]
+}

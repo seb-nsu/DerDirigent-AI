@@ -1,0 +1,5 @@
+{
+  "light":   {"max_specialist_roles": 2, "cross_check": ["critical"], "documents": "tight"},
+  "standard": {"max_specialist_roles": 3, "cross_check": ["critical", "important"], "documents": "normal"},
+  "full":     {"max_specialist_roles": 99, "cross_check": ["critical", "important", "cosmetic"], "documents": "detailed"}
+}

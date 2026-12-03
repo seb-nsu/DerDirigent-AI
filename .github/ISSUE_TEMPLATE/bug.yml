@@ -1,0 +1,30 @@
+name: Report a bug
+description: Something runs differently than described
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not report security holes here but privately (see SECURITY.md).
+        Remove keys, tokens and private paths from outputs before you paste them.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Command, output and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: Ideally starting from `dirigent trial`.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system, Python version, executor
+      placeholder: "Ubuntu 24.04, Python 3.12, Claude Code 2.1"

@@ -1,0 +1,15 @@
+name: Proposal
+description: New function, role or playbook
+labels: ["proposal"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Which problem does it solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What could it look like?
+      description: Ideally with acceptance criteria and an error case, as in the backlog.

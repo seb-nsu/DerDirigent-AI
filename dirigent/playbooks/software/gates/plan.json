@@ -1,0 +1,21 @@
+{
+  "trigger": "research",
+  "kind": "verdict",
+  "provided": [
+    "acceptance criteria",
+    "research and plan under docs/planning/"
+  ],
+  "check": "Attack the plan in both directions, measured against the goal of the package: what would a plausible, internally consistent plan overlook here? What is superfluous? Every addition must be phrased as a new or changed acceptance criterion, not as advice.",
+  "decision": "verdict",
+  "seed_value": "sharpen",
+  "verdicts": [
+    "viable",
+    "sharpen",
+    "criterion_unclear"
+  ],
+  "way_back": {
+    "viable": "next",
+    "sharpen": "backlog",
+    "criterion_unclear": "backlog"
+  }
+}

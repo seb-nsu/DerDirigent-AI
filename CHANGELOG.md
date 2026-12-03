@@ -1,0 +1,76 @@
+# Changes
+
+Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions after
+[Semantic Versioning](https://semver.org/). From 1.0 on, commands and formats change only
+with a new major version or with an automatic migration; format changes are always listed here.
+
+## [1.0.0] – 2026-12-03
+
+English is now the first language: commands, options, messages, file and folder names,
+JSON keys, role texts and documentation. Older installations keep working (DI-79).
+
+### Changed
+
+- Commands and options in English, e.g. `dirigent approve` (was `freigeben`), `dirigent resume`
+  (was `weiter`), `--decision`, `--missing`. The old German names are still accepted.
+- Files and folders: `docs/flow/` (was `docs/ablauf/`), `journal.jsonl`, `state.json`, `lessons.jsonl`,
+  in the home folder `projects.json`, `keys/journal.key`, `envelopes/` and more.
+- JSON keys of the project file, the envelope, the backlog columns and the journal in English;
+  old keys are translated when read, old journal events keep their hash chain.
+- Playbooks `software`, `game`, `documentation` and `business_idea`; their files are `package.json`,
+  `roles/`, `gates/`, `checks/`, `working_method/`, `strictness.json`, `intake.json`.
+- The handoff is written in English to `<notes_dir>/handoff/` with `CURRENT.md`; with
+  `"handoff": {"format": "de"}` (or when `uebergabe/` already exists) it is written with German labels
+  to `uebergabe/` and `AKTUELL.md` as before.
+- Model-facing texts in English: assignment, verdict format (`verdict`, `reasoning`, `findings` with
+  `kind`, `severity`, `blocked`, `case`, `location`, `proposal`, `cause`). Answers with the old German
+  keys are still understood.
+
+- Knowledge graph JSON: edges use the keys `from`, `kind` and `to` (format 1, `docs/formats.md`).
+- Security scan workflow is now `.github/workflows/security.yml`; issue templates `bug.yml` and `proposal.yml`.
+
+### New
+
+- `dirigent migrate`: moves old file and folder names automatically on first use (home folder and
+  project), and `dirigent migrate --playbook FOLDER` converts a playbook of your own (DI-79).
+- `LICENSE` file (MIT).
+
+### Fixed
+
+- Old stop files (`stopp/_alle.json`, `stopp/<project>.json`) still hold and are removed by `dirigent resume`.
+- Old playbook names (`spiel`, `geschaeftsidee` …) load again; old values such as `"aus": true` are understood.
+- The push of the package branch before the pull request now also runs without hooks and fsmonitor
+  (security review S-01; until now only the other Git calls did).
+- The shortcuts section of an implementer note is read under its English heading `## Shortcuts` as well.
+
+## [0.1.0] – 2026-12-02
+
+First public version (with German names; they are given below as of 1.0).
+
+### New
+
+- Core: flow, state as a journal with a hash chain, gates, budget per run and month,
+  emergency stop, holds for the human (DI-01 to DI-48).
+- Executors: Claude Code, Codex, OpenCode, model via API, human and the mock for tests.
+- Playbooks `software`, `game`, `documentation` and `business_idea`; swarm, waves, mirror in
+  GitHub Projects, overview in the browser, container with net guard.
+- Options: switch stages, roles and capabilities on and off; optional roles
+  accessibility, privacy and interfaces (DI-49, DI-57).
+- Lessons in `docs/flow/lessons.jsonl` and own knowledge via `knowledge.command` (DI-50 to DI-52).
+- Role import with checksum, capability `net` for Claude Code and Codex, traceability
+  from criteria to tests, handoff after every run (DI-53 to DI-56).
+- `dirigent trial` and `dirigent init` (DI-58, DI-59).
+- Knowledge graph from journal and lessons: `dirigent knowledge`, page in the overview,
+  selection of lessons also via neighbors in the graph (DI-61).
+- Tracks `refactor` and `performance`, second review by another model family, more optional
+  specialist roles, extra checks as evidence (DI-62 to DI-65).
+- Ground rules in every assignment, packages of the release target first (DI-66); CI state on the pull request
+  until the merge (DI-67); `dirigent diagram` (DI-68); `dirigent analyze` (DI-69).
+- Red before green in the evidence gate (DI-70); signed journal and `dirigent journal-verify` (DI-71).
+- Packages from GitHub issues with `dirigent issues` (DI-72); automatic redirect to a higher tier (DI-73); limits for tokens per run and package (DI-74); process image with Dirigent, models and concurrency (DI-75); several implementations with a choice in code (DI-76); `dirigent replay` replays a run from the journal against the mock (DI-77).
+- Review roles to switch on: `documentation`, `ai-code`, `architecture`, `legacy` and `model_check` (DI-78); comparison run A-01/A-02 with real models in the README.
+
+### Formats
+
+- `.claude/workflow.json` version 1, `docs/backlog.csv` version 1, `lessons.jsonl` format 1,
+  handoff version 1, knowledge graph format 1 (see `docs/formats.md`).

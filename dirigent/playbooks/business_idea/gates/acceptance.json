@@ -1,0 +1,10 @@
+{
+  "trigger": "numbers",
+  "kind": "verdict",
+  "provided": ["docs/idea/**", "acceptance criteria", "verdict of the numbers", "tally of the panel"],
+  "check": "Is every acceptance criterion evidenced by a place in docs/idea, and does it say honestly what is only an assumption? Start with “not_accepted” and change it only with evidence.",
+  "decision": "verdict",
+  "seed_value": "not_accepted",
+  "verdicts": ["accepted", "not_accepted", "criterion_unclear"],
+  "way_back": {"accepted": "next", "not_accepted": "sharpen", "criterion_unclear": "backlog"}
+}

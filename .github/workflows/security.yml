@@ -1,0 +1,52 @@
+# Scan for secrets on every push and pull request. Reads only, changes nothing.
+#
+# gitleaks searches the whole history for keys, tokens and passwords. The
+# program is downloaded with a fixed version and a checked SHA-256.
+# On a hit the run fails; the report stays available for 7 days as an artifact, the
+# values themselves are redacted. False positives belong in a .gitleaks.toml (allowlist)
+# with a reason, not in a switched-off check.
+#
+# New version: change GITLEAKS_VERSION and GITLEAKS_SHA256 together (checksum from
+# gitleaks_<version>_checksums.txt of the release).
+
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download gitleaks (checksum verified)
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+      - name: Scan for secrets
+        id: gitleaks
+        run: |
+          config_arg=""
+          [ -f .gitleaks.toml ] && config_arg="--config .gitleaks.toml"
+          "$RUNNER_TEMP/gitleaks" git $config_arg --redact --no-banner --report-format sarif --report-path "$RUNNER_TEMP/gitleaks.sarif" .
+      - if: failure() && steps.gitleaks.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-report
+          path: ${{ runner.temp }}/gitleaks.sarif
+          retention-days: 7

@@ -1,0 +1,9 @@
+{
+  "trigger": "evidence",
+  "kind": "verdict",
+  "provided": ["Diff", "callers of the changed files", "Tests", "acceptance criteria", "output of the check command"],
+  "check": "Which errors, risks, loads, missing tests, rule violations and unnecessary code (lean) does this change contain? Every finding needs a concrete case.",
+  "decision": "findings",
+  "verdicts": ["passed", "gaps", "failed"],
+  "way_back": {"passed": "next", "gaps": "next", "failed": "implementation"}
+}

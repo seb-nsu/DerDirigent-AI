@@ -1,0 +1,23 @@
+{
+  "trigger": "evidence",
+  "kind": "verdict",
+  "provided": [
+    "Diff",
+    "callers of the changed files",
+    "Tests",
+    "acceptance criteria",
+    "output of the check command"
+  ],
+  "check": "Which errors, risks, loads, missing tests, rule violations and unnecessary code does this change contain, measured against the specification, the rules of the project and the engine version? Every finding needs a concrete case (file and line, room, rule id or measured value).",
+  "decision": "findings",
+  "verdicts": [
+    "passed",
+    "gaps",
+    "failed"
+  ],
+  "way_back": {
+    "passed": "next",
+    "gaps": "next",
+    "failed": "implementation"
+  }
+}

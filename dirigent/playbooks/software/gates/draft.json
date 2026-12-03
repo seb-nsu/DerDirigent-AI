@@ -1,0 +1,19 @@
+{
+  "trigger": "blind_draft",
+  "kind": "verdict",
+  "provided": [
+    "blind draft",
+    "existing research and plans"
+  ],
+  "check": "Compare the blind draft with research and existing plans. similar means: the same basic decision, differences only in detail. different means: another basic decision; then it takes a conversation with the human before anything is built.",
+  "decision": "verdict",
+  "seed_value": "divergent",
+  "verdicts": [
+    "similar",
+    "divergent"
+  ],
+  "way_back": {
+    "similar": "next",
+    "divergent": "halt"
+  }
+}

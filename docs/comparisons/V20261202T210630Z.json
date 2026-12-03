@@ -1,0 +1,93 @@
+{
+  "playbook": "software",
+  "task_set": "cddb54ecbcd5fb1a6f50e1c222fb59129845c9dbe2dbedcd274926464cb07351",
+  "begin": "2026-12-02T21:06:30Z",
+  "end": "2026-12-02T21:10:51Z",
+  "decision": "A wins by the rule",
+  "results": {
+    "A": [
+      {
+        "task": "A-01",
+        "findings": {
+          "risk": 4,
+          "test_missing": 2
+        },
+        "duration": 130.5,
+        "result": "passed",
+        "cost": {
+          "USD": 0.114133
+        },
+        "cost_unknown": 0,
+        "run": "waits",
+        "rounds": 0,
+        "gates_passed": true
+      },
+      {
+        "task": "A-02",
+        "findings": {},
+        "duration": 75.2,
+        "result": "passed",
+        "cost": {
+          "USD": 0.091444
+        },
+        "cost_unknown": 0,
+        "run": "waits",
+        "rounds": 0,
+        "gates_passed": true
+      }
+    ],
+    "B": [
+      {
+        "task": "A-01",
+        "findings": {
+          "risk": 2
+        },
+        "duration": 58.2,
+        "result": "passed",
+        "cost": {
+          "USD": 0.410044
+        },
+        "cost_unknown": 0,
+        "run": "waits",
+        "rounds": 0,
+        "gates_passed": true
+      },
+      {
+        "task": "A-02",
+        "findings": {},
+        "duration": 62.1,
+        "result": "passed",
+        "cost": {
+          "USD": 0.42416
+        },
+        "cost_unknown": 0,
+        "run": "waits",
+        "rounds": 0,
+        "gates_passed": true
+      }
+    ]
+  },
+  "key_id": "V20261202T210630Z",
+  "rule": "More passed tasks wins; on a tie fewer rounds, then lower cost. A side that did not run decides nothing.",
+  "status": "analyzed",
+  "version": "2",
+  "repetitions": 1,
+  "sides": {
+    "A": {
+      "playbook": null,
+      "acceptance_executor": null,
+      "acceptance_model": "claude-sonnet-5-5",
+      "executor": "claude-code",
+      "model": "claude-haiku-5-5",
+      "name": "A"
+    },
+    "B": {
+      "playbook": null,
+      "acceptance_executor": null,
+      "acceptance_model": "claude-opus-5-5",
+      "executor": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "name": "B"
+    }
+  }
+}

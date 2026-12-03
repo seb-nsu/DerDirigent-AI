@@ -1,0 +1,6 @@
+{
+  "key_id": "[A-Za-z]+-\\d+",
+  "min_criteria": 1,
+  "must_contain": ["reader|Leser"],
+  "required_fields": []
+}

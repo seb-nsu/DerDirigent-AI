@@ -1,0 +1,45 @@
+# Dependabot for pip, GitHub Actions and the executor image (security review
+# of 2026-11-29, finding S-05).
+#
+# Small updates (minor, patch) come together in one pull request per ecosystem,
+# large ones separately. Security updates come right away, independent of the schedule; for that,
+# switch on "Dependabot security updates" in the repository settings.
+
+version: 2
+updates:
+  - package-ecosystem: pip
+    directories: ["/"]
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Europe/Berlin
+    labels: [dependencies]
+    commit-message:
+      prefix: deps
+    groups:
+      pip-small:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      time: "05:00"
+      timezone: Europe/Berlin
+    labels: [dependencies]
+    commit-message:
+      prefix: ci
+    groups:
+      actions-small:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories: ["/docker"]
+    schedule:
+      interval: monthly
+      time: "05:00"
+      timezone: Europe/Berlin
+    labels: [dependencies]
+    commit-message:
+      prefix: docker

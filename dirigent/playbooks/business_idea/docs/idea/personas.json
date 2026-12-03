@@ -1,0 +1,9 @@
+{
+  "description": "General buyers. Replace this file in the project under docs/idea/personas.json with features of your target customers.",
+  "features": {
+    "budget": ["tight", "medium", "generous"],
+    "urgency": [{"value": "problem bothers daily", "weight": 1}, {"value": "problem bothers sometimes", "weight": 2}, "problem hardly noticed"],
+    "habit": ["likes trying new things", "sticks with what works", "compares for a long time"],
+    "objection_first": ["price", "trust", "effort of switching", "does not need it"]
+  }
+}

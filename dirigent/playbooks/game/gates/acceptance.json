@@ -1,0 +1,10 @@
+{
+  "trigger": "review",
+  "kind": "verdict",
+  "provided": ["acceptance criteria", "Diff", "output of the check command", "open findings"],
+  "check": "Is every acceptance criterion met by evidence? Start with the verdict “not_accepted” and change it only with evidence.",
+  "decision": "verdict",
+  "seed_value": "not_accepted",
+  "verdicts": ["accepted", "not_accepted", "criterion_unclear"],
+  "way_back": {"accepted": "next", "not_accepted": "implementation", "criterion_unclear": "backlog"}
+}

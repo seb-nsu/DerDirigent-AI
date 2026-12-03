@@ -1,0 +1,9 @@
+{
+  "trigger": "sharpen",
+  "kind": "verdict",
+  "provided": ["docs/idea/idea.md", "docs/idea/numbers.json", "acceptance criteria"],
+  "check": "Where does this idea fail first? Every finding names the place in docs/idea and a concrete case (a customer, a number, a competitor).",
+  "decision": "findings",
+  "verdicts": ["viable", "gaps", "not_viable"],
+  "way_back": {"viable": "next", "gaps": "next", "not_viable": "sharpen"}
+}

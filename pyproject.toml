@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dirigent"
+version = "1.0.0"
+description = "Thin program that steers the flow from the idea to the review across several models and programs."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+license = {text = "MIT"}
+authors = [{name = "Dirigent contributors"}]
+keywords = ["agents", "orchestration", "claude-code", "codex", "llm", "workflow"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Natural Language :: English",
+    "Natural Language :: German",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Build Tools",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+dirigent = "dirigent.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["dirigent*"]
+
+[tool.setuptools.package-data]
+dirigent = ["playbooks/**/*", "catalog/*", "legacy_names.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

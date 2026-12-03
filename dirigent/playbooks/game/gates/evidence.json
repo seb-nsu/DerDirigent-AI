@@ -1,0 +1,14 @@
+{
+  "trigger": "implementation",
+  "kind": "code",
+  "provided": ["check command from the project file of the main branch", "diff since the start of the package", "required files"],
+  "check": {
+    "check_command": true,
+    "diff_in_write_area": true,
+    "no_work_is_red": true,
+    "check_config_mark": true,
+    "required_files": []
+  },
+  "verdicts": ["passed", "failed", "tests_missing"],
+  "way_back": {"passed": "next", "failed": "implementation", "tests_missing": "tests"}
+}

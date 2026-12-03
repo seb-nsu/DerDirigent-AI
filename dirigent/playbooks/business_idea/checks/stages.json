@@ -1,0 +1,11 @@
+{
+  "sharpen": {"must": ["docs/idea/idea.md with customer, problem, offer, price and smallest real test", "docs/idea/numbers.json with all required values", "mark assumptions as assumptions"],
+                "may_not": ["invent numbers without marking them as an assumption", "write outside docs/idea"]},
+  "review_round": {"must": ["findings in the fixed format", "three viewpoints independent"], "may_not": ["accept a finding without a case"]},
+  "competition": {"must": ["alternatives the customer uses today, including “do nothing”"], "may_not": ["present competitors without a source as fact"]},
+  "panel": {"must": ["personas with a fixed seed", "tally by the code", "broken answer counts as absent"],
+            "may_not": ["a model tallies", "pass off simulated buyers as customers"]},
+  "numbers": {"must": ["verdict by the code: profitable, not_yet or incomplete"], "may_not": ["a model computes the verdict"]},
+  "acceptance": {"must": ["other model than the sharpening", "verdict from the allowed list"], "may_not": ["count assumptions as evidenced"]},
+  "real_test": {"must": ["a human runs the test with real people"], "may_not": ["continue automatically"]}
+}

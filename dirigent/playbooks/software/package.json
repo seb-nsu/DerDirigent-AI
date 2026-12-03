@@ -1,0 +1,294 @@
+{
+  "name": "software",
+  "version": "2",
+  "description": "Package run of software development: depending on the planning level research, cross-check of the plan and blind draft; then tests first, implementation, evidence gate, review, acceptance via the user path, pull request, your confirmation and your merge.",
+  "max_rounds": 3,
+  "stages": [
+    {
+      "name": "research",
+      "type": "execution",
+      "roles": [
+        "researcher"
+      ],
+      "write_area": [
+        "docs/planning/**"
+      ],
+      "planning_from": "P2"
+    },
+    {
+      "name": "plan_cross_check",
+      "type": "verdict",
+      "gate": "plan",
+      "roles": [
+        "cross_checker"
+      ],
+      "planning_from": "P3"
+    },
+    {
+      "name": "blind_draft",
+      "type": "execution",
+      "roles": [
+        "designer"
+      ],
+      "write_area": [
+        "docs/planning/**"
+      ],
+      "planning_from": "P4",
+      "blind": true
+    },
+    {
+      "name": "draft_comparison",
+      "type": "verdict",
+      "gate": "draft",
+      "roles": [
+        "cross_checker"
+      ],
+      "planning_from": "P4"
+    },
+    {
+      "name": "tests",
+      "type": "execution",
+      "roles": [
+        "test_author"
+      ],
+      "write_area": [
+        "tests/**",
+        "test/**",
+        "**/test_*.py",
+        "**/*_test.py",
+        "**/*_test.go",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/__tests__/**"
+      ]
+    },
+    {
+      "name": "implementation",
+      "type": "execution",
+      "roles": [
+        "implementer"
+      ],
+      "write_area": [
+        "**"
+      ],
+      "rework": true
+    },
+    {
+      "name": "evidence",
+      "type": "gate",
+      "gate": "evidence"
+    },
+    {
+      "name": "review",
+      "type": "verdict",
+      "gate": "review",
+      "roles": [
+        "guardrails",
+        "security",
+        "quality",
+        "accessibility",
+        "privacy",
+        "interfaces",
+        "frontend",
+        "performance",
+        "operations",
+        "devops",
+        "database",
+        "incident",
+        "data",
+        "payments",
+        "documentation",
+        "ai-code",
+        "architecture",
+        "legacy",
+        "model_check"
+      ],
+      "specialist_roles": true,
+      "parallel": true,
+      "recheck": "delta"
+    },
+    {
+      "name": "second_review",
+      "type": "verdict",
+      "gate": "review",
+      "roles": [
+        "second_reviewer"
+      ],
+      "other_family_as": "implementation"
+    },
+    {
+      "name": "acceptance",
+      "type": "verdict",
+      "gate": "acceptance",
+      "roles": [
+        "reality-checker"
+      ],
+      "other_model_as": "implementation",
+      "user_path": true
+    },
+    {
+      "name": "pull_request",
+      "type": "external_effect",
+      "action": "pull_request"
+    },
+    {
+      "name": "confirm",
+      "type": "human",
+      "kind": "you",
+      "hold": "acceptance_confirm"
+    },
+    {
+      "name": "merge",
+      "type": "human",
+      "kind": "you",
+      "hold": "merge"
+    }
+  ],
+  "roles": {
+    "test_author": {
+      "text": "roles/test_author.md",
+      "capabilities": [
+        "files",
+        "commands"
+      ]
+    },
+    "implementer": {
+      "text": "roles/implementer.md",
+      "working_method": "working_method/implementer.md",
+      "capabilities": [
+        "files",
+        "commands"
+      ]
+    },
+    "guardrails": {
+      "text": "roles/guardrails.md",
+      "capabilities": [
+        "read"
+      ]
+    },
+    "security": {
+      "dropped_if_only": [
+        "*.md",
+        "**/*.md",
+        "*.txt",
+        "**/*.txt",
+        "*.rst",
+        "**/*.rst"
+      ],
+      "text": "roles/security.md",
+      "capabilities": [
+        "read"
+      ]
+    },
+    "quality": {
+      "dropped_if_only": [
+        "*.md",
+        "**/*.md",
+        "*.txt",
+        "**/*.txt",
+        "*.rst",
+        "**/*.rst"
+      ],
+      "text": "roles/quality.md",
+      "capabilities": [
+        "read"
+      ]
+    },
+    "reality-checker": {
+      "text": "roles/reality-checker.md",
+      "capabilities": [
+        "read"
+      ],
+      "source": "agents/reality-checker.md"
+    },
+    "researcher": {
+      "text": "roles/researcher.md",
+      "capabilities": [
+        "files",
+        "net"
+      ]
+    },
+    "cross_checker": {
+      "text": "roles/cross_checker.md",
+      "capabilities": [
+        "read"
+      ]
+    },
+    "designer": {
+      "text": "roles/designer.md",
+      "capabilities": [
+        "files"
+      ]
+    },
+    "accessibility": {
+      "text": "roles/accessibility.md",
+      "capabilities": [
+        "read"
+      ],
+      "optional": true,
+      "dropped_if_only": [
+        "*.md",
+        "**/*.md",
+        "*.txt",
+        "**/*.txt",
+        "*.rst",
+        "**/*.rst"
+      ],
+      "source": "agents/accessibility-auditor.md"
+    },
+    "privacy": {
+      "text": "roles/privacy.md",
+      "capabilities": [
+        "read"
+      ],
+      "optional": true,
+      "source": "agents/data-privacy-officer.md"
+    },
+    "interfaces": {
+      "text": "roles/interfaces.md",
+      "capabilities": [
+        "read"
+      ],
+      "optional": true,
+      "dropped_if_only": [
+        "*.md",
+        "**/*.md",
+        "*.txt",
+        "**/*.txt",
+        "*.rst",
+        "**/*.rst"
+      ],
+      "source": "agents/api-tester.md"
+    },
+    "second_reviewer": {"text": "roles/second_reviewer.md", "capabilities": ["read"], "optional": true},
+    "frontend": {"text": "roles/frontend.md", "capabilities": ["read"], "optional": true, "source": "agents/frontend-developer.md"},
+    "performance": {"text": "roles/performance.md", "capabilities": ["read"], "optional": true, "source": "plugins/workflow-betrieb/agents/performance-benchmarker.md"},
+    "operations": {"text": "roles/operations.md", "capabilities": ["read"], "optional": true, "source": "plugins/workflow-betrieb/agents/sre.md"},
+    "devops": {"text": "roles/devops.md", "capabilities": ["read"], "optional": true, "source": "plugins/workflow-betrieb/agents/devops-automator.md"},
+    "database": {"text": "roles/database.md", "capabilities": ["read"], "optional": true, "source": "plugins/workflow-betrieb/agents/database-reliability-engineer.md"},
+    "incident": {"text": "roles/incident.md", "capabilities": ["read"], "optional": true, "source": "plugins/workflow-betrieb/agents/incident-response-commander.md"},
+    "data": {"text": "roles/data.md", "capabilities": ["read"], "optional": true, "source": "plugins/workflow-ki/agents/data-engineer.md"},
+    "payments": {"text": "roles/payments.md", "capabilities": ["read"], "optional": true, "source": "plugins/workflow-finanzen/agents/payments-billing-engineer.md"},
+    "documentation": {"text": "roles/documentation.md", "capabilities": ["read"], "optional": true},
+    "ai-code": {"text": "roles/ai-code.md", "capabilities": ["read"], "optional": true, "dropped_if_only": ["*.md", "**/*.md", "*.txt", "**/*.txt", "*.rst", "**/*.rst"], "source": "agents/ai-generated-code-auditor.md"},
+    "architecture": {"text": "roles/architecture.md", "capabilities": ["read"], "optional": true, "dropped_if_only": ["*.md", "**/*.md", "*.txt", "**/*.txt", "*.rst", "**/*.rst"], "source": "agents/software-architect.md"},
+    "legacy": {"text": "roles/legacy.md", "capabilities": ["read"], "optional": true, "dropped_if_only": ["*.md", "**/*.md", "*.txt", "**/*.txt", "*.rst", "**/*.rst"], "source": "agents/codebase-archaeologist.md"},
+    "model_check": {"text": "roles/model_check.md", "capabilities": ["read"], "optional": true, "dropped_if_only": ["*.md", "**/*.md", "*.txt", "**/*.txt", "*.rst", "**/*.rst"], "source": "plugins/workflow-ki/agents/model-qa.md"}
+  },
+  "check_config": [
+    "tests/**",
+    "test/**",
+    "**/test_*.py",
+    "**/*_test.py",
+    "**/conftest.py",
+    "pytest.ini",
+    "tox.ini",
+    "setup.cfg",
+    "pyproject.toml",
+    "package.json",
+    "jest.config.*",
+    "vitest.config.*",
+    ".github/workflows/**",
+    "Makefile"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "name": "business_idea",
+  "version": "1",
+  "description": "Checks a business idea before money flows: sharpen the idea, review from three viewpoints (offer, advantage, product), competition, a panel of simulated buyers, a verdict of the numbers by the code, acceptance and finally your real test with real people.",
+  "source": "Idea taken from founder-skill (MIT, Copyright (c) 2026 Jake Schincariol), texts rewritten",
+  "max_rounds": 3,
+  "stages": [
+    {"name": "sharpen", "type": "execution", "roles": ["idea_owner"], "write_area": ["docs/idea/**"],
+     "rework": true},
+    {"name": "review_round", "type": "verdict", "gate": "review_round", "roles": ["offer", "advantage", "product"],
+     "specialist_roles": true, "parallel": true},
+    {"name": "competition", "type": "execution", "roles": ["market_expert"], "write_area": ["docs/idea/competition.md"],
+     "planning_from": "P2"},
+    {"name": "panel", "type": "swarm", "roles": ["buyer"], "personas": "docs/idea/personas.json", "count": 20,
+     "seed": 1, "parallel": true,
+     "question": "Read docs/idea/idea.md. Would you buy the offer at the stated price in the next four weeks? What could it cost at most, and what holds you back?",
+     "fields": {"buys": "yes_no", "max_price": "numeric", "objection": "text"},
+     "threshold": {"field": "buys", "share_at_least": 0.2},
+     "way_back": "sharpen", "result": "docs/idea/panel.json"},
+    {"name": "numbers", "type": "script",
+     "command": ["{python}", "{playbook}/tools/business.py", "docs/idea/numbers.json", "--panel", "docs/idea/panel.json", "--output", "docs/idea"],
+     "write_area": ["docs/idea/verdict.md", "docs/idea/verdict.json"], "way_back": "sharpen"},
+    {"name": "acceptance", "type": "verdict", "gate": "acceptance", "roles": ["reality-checker"], "other_model_as": "sharpen"},
+    {"name": "real_test", "type": "human", "kind": "you", "hold": "real_test",
+     "text": "So far no real customer has said anything. All results come from assumptions and simulated personas.",
+     "needs": "run the smallest real test from docs/idea/idea.md (pre-order, conversation, landing page), note the result, then dirigent approve"}
+  ],
+  "roles": {
+    "idea_owner": {"text": "roles/idea_owner.md", "capabilities": ["files"]},
+    "offer": {"text": "roles/offer.md", "capabilities": ["read"]},
+    "advantage": {"text": "roles/advantage.md", "capabilities": ["read"]},
+    "product": {"text": "roles/product.md", "capabilities": ["read"]},
+    "market_expert": {"text": "roles/market_expert.md", "capabilities": ["files"]},
+    "buyer": {"text": "roles/buyer.md", "capabilities": ["read"]},
+    "reality-checker": {"text": "roles/reality-checker.md", "capabilities": ["read"], "source": "agents/reality-checker.md"}
+  },
+  "check_config": []
+}

@@ -1,0 +1,38 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    # No agent program, no key (DI-09): all tests run against the mock.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13"]
+        include:
+          - os: macos-latest
+            python: "3.12"
+            exploratory: true
+          - os: windows-latest
+            python: "3.12"
+            exploratory: true
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.exploratory == true }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Git identity for test repositories
+        run: |
+          git config --global user.email "ci@example.org"
+          git config --global user.name "CI"
+          git config --global init.defaultBranch main
+      - run: python -m pip install -e ".[test]"
+      - run: python -m pytest -q

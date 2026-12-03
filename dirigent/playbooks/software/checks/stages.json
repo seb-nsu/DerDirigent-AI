@@ -1,0 +1,93 @@
+{
+  "tests": {
+    "must": [
+      "only test files changed",
+      "one test per criterion"
+    ],
+    "may_not": [
+      "change code outside the tests"
+    ]
+  },
+  "implementation": {
+    "must": [
+      "diff in the write area",
+      "notes with shortcuts"
+    ],
+    "may_not": [
+      "change tests or check configuration",
+      "change files of the Dirigent itself"
+    ]
+  },
+  "evidence": {
+    "must": [
+      "check command run by the Dirigent itself",
+      "evidence with commit"
+    ],
+    "may_not": [
+      "count no work as finished"
+    ]
+  },
+  "review": {
+    "must": [
+      "findings in the fixed format",
+      "checkers independent"
+    ],
+    "may_not": [
+      "accept a finding without a case"
+    ]
+  },
+  "acceptance": {
+    "must": [
+      "other model than the implementation",
+      "verdict from the allowed list",
+      "user path played through from outside"
+    ],
+    "may_not": [
+      "count a verdict outside the list as approval",
+      "keep changes from trying things out"
+    ]
+  },
+  "pull_request": {
+    "must": [
+      "draft without closing keywords"
+    ],
+    "may_not": [
+      "repeat when the result is unclear"
+    ]
+  },
+  "research": {
+    "must": [
+      "one question with a decision sequence",
+      "sources linked"
+    ],
+    "may_not": [
+      "build",
+      "deliver rules instead of context"
+    ]
+  },
+  "plan_cross_check": {
+    "must": [
+      "the checker is not the author",
+      "additions as criteria"
+    ],
+    "may_not": [
+      "advice without a criterion"
+    ]
+  },
+  "blind_draft": {
+    "must": [
+      "draft before reading the plans"
+    ],
+    "may_not": [
+      "read docs/planning"
+    ]
+  },
+  "draft_comparison": {
+    "must": [
+      "different halts for a conversation"
+    ],
+    "may_not": [
+      "keep building on a deviation"
+    ]
+  }
+}

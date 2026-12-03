@@ -1,0 +1,16 @@
+{
+  "key_id": "A-02",
+  "description": "Extend an existing function without building a second way.",
+  "files": {
+    "texts.py": "def normalize(text):\n    return text.strip()\n",
+    "tests/__init__.py": "",
+    "tests/test_texts.py": "import unittest\nfrom texts import normalize\n\n\nclass T(unittest.TestCase):\n    def test_strip(self):\n        self.assertEqual(normalize('  a '), 'a')\n"
+  },
+  "check_command": ["{python}", "-m", "unittest", "discover", "-s", "tests", "-t", "."],
+  "backlog": [
+    {"id": "P-001", "story": "normalize collapses inner whitespace", "size": "small", "risk": "low",
+     "criteria": ["K1 normalize(' a   b ') returns 'a b'", "error case: normalize(None) raises TypeError"]}
+  ],
+  "package": "P-001",
+  "expected": {"state": "done", "waits": "acceptance_confirm"}
+}
