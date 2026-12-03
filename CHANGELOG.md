@@ -4,6 +4,13 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions 
 [Semantic Versioning](https://semver.org/). From 1.0 on, commands and formats change only
 with a new major version or with an automatic migration; format changes are always listed here.
 
+## [Unreleased]
+
+### Changed
+
+- CI uses fewer Actions minutes: one run per change, stale runs are cancelled, macOS and Windows
+  only on main, weekly and on request.
+
 ## [1.0.0] – 2026-12-03
 
 English is now the first language: commands, options, messages, file and folder names,
