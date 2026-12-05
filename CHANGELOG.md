@@ -10,6 +10,12 @@ with a new major version or with an automatic migration; format changes are alwa
 
 - CI uses fewer Actions minutes: one run per change, stale runs are cancelled, macOS and Windows
   only on main, weekly and on request.
+- The ground rules of every assignment and the guardrails role name `AGENTS.md` next to
+  `CLAUDE.md` as rules of the project, so Codex and OpenCode projects are covered too.
+
+### New
+
+- `AGENTS.md` with the rules for coding agents working on this repository; `CLAUDE.md` imports it.
 
 ## [1.0.0] – 2026-12-03
 
