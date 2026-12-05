@@ -62,7 +62,7 @@ AGENTS_PROGRAMS = {"claude-code", "codex", "opencode"}
 # Ground rules from the comparison with the Workflow Plugin (DI-66): they apply to every role and take precedence over it.
 GROUND_RULES = (
     "## Ground rules\n"
-    "- The rules of the project (CLAUDE.md, README) and this assignment take precedence over your role.\n"
+    "- The rules of the project (AGENTS.md, CLAUDE.md, README) and this assignment take precedence over your role.\n"
     "- Decisions of the human apply. If you think one is wrong, write a finding or an "
     "open question instead of changing or bypassing it.\n"
     "- Judge first yourself from code, diff and evidence; notes of other roles are no substitute for that.\n"
