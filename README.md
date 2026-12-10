@@ -108,6 +108,7 @@ side by side at the same time (at most `parallel`, default 3), each as its own s
 - Related: the [Claude Workflow Plugin](https://github.com/seb-nsu/Claude-Workflow-Plugin) organizes
   the same work in a single Claude Code session; the Dirigent reads its project file and handoff
   and can take over its role texts (`dirigent roles-import`).
+- Rules for coding agents working on this repository (Codex, Claude Code, OpenCode, Cursor): [`AGENTS.md`](AGENTS.md)
 - Security: [`SECURITY.md`](SECURITY.md), changes: [`CHANGELOG.md`](CHANGELOG.md)
 
 ### Names before version 1.0
