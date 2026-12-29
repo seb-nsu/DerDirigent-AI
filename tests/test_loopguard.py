@@ -126,7 +126,8 @@ def test_di82_k3_running_program_is_ended_at_the_third_time(tmp_path, monkeypatc
 def test_di82_watched_run_reads_input_error_output_and_keeps_the_timeout(tmp_path):
     import os
 
-    code = "import sys; t = sys.stdin.read(); print(len(t)); print('bad', file=sys.stderr); sys.exit(4)"
+    # Bytes, because Python on Windows reads the input in the code page of the system.
+    code = "import sys; t = sys.stdin.buffer.read().decode('utf-8'); print(len(t)); print('bad', file=sys.stderr); sys.exit(4)"
     run = process_execute([sys.executable, "-c", code], tmp_path, dict(os.environ), 60, input_="ä" * 300_000, watch=lambda z: False)
     assert (run.code, run.output.strip(), run.error.strip(), run.aborted) == (4, "300000", "bad", None)
     begin = time.monotonic()
