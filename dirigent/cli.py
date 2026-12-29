@@ -455,6 +455,7 @@ def b_analyze(a) -> int:
 def b_issues(a) -> int:
     from . import issues
     from .backlog import from_row, intake_gate
+    from .frame import address_find
 
     m = _machine(a.project)
     snapshot = issues.fetch(m.project, a.repo, a.label)
@@ -463,6 +464,11 @@ def b_issues(a) -> int:
     for line in snapshot["lines"]:
         defects = intake_gate(from_row(line), m.flow.intake)
         print(f"- {line['id']} {line['story']}: " + ("intake gate: " + "; ".join(defects) if defects else "ready to start"))
+        places = address_find("\n".join([line["story"], *line["criteria"]]))
+        if places:
+            text = f"{line['id']}: text addresses a checker or the rules: " + "; ".join(f"“{p}”" for p in places)
+            m.e("notice", text=text)
+            print(f"  ! {text}")
     return 0
 
 

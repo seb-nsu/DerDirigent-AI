@@ -340,6 +340,10 @@ applies as for the backlog; the command says for each issue whether it is ready 
 id is already in the backlog, the row in the backlog applies. The pull request only names the issue
 as a reference and does not close it.
 
+An issue is foreign text, and its author can change it later. In the assignments story and criteria from issues
+stand in the data frame like diff and notes, and the command reports passages that address a checker or the
+rules (`GH-12: text addresses a checker …`). Read an issue before you give it the label: it still says what is built.
+
 ## Catalog and tiers
 
 The catalog (`dirigent/catalog/catalog.json` or the path from `catalog`)

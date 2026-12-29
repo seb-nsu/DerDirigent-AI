@@ -31,6 +31,8 @@ with a new major version or with an automatic migration; format changes are alwa
 - Lessons have a detection rule and an expiry date (DI-85): `dirigent lesson --detect` and `--expires`, setting
   `lessons.valid_days`, new optional fields `detect` and `expires` in `lessons.jsonl` (format stays 1). `dirigent retro` names
   expired lessons.
+- Story and criteria from GitHub issues and the file names in the list of callers now stand in the data frame of the assignment;
+  until now a hidden instruction there looked like part of the assignment. `dirigent issues` reports such passages (DI-86).
 
 ## [1.0.0] – 2026-12-03
 
