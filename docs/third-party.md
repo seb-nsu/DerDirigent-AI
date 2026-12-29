@@ -27,6 +27,14 @@ The notes are also in the head of the respective modules.
   seeded errors (`tests/test_counter_check.py`), waves with separate areas
   (`dirigent/wave.py`).
 
+## superpowers
+
+- Source: https://github.com/obra/superpowers, state `522986dabe61efd8bee711a6ffe30df679cf6195`
+- Licence: MIT, Copyright (c) 2025 Jesse Vincent
+- Ideas taken over, text and code rewritten:
+  - review focus in the plan: the five cases no task tests, each with a test
+    (`dirigent/plan.py`, from `skills/writing-plans/SKILL.md`)
+
 ## founder-skill
 
 - Source: https://github.com/Jakeschincariol/founder-skill

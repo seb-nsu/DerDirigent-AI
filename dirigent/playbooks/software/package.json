@@ -13,7 +13,8 @@
       "write_area": [
         "docs/planning/**"
       ],
-      "planning_from": "P2"
+      "planning_from": "P2",
+      "plan": true
     },
     {
       "name": "plan_cross_check",

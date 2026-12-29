@@ -79,6 +79,7 @@ def evidence_gate(
     isolation: dict[str, Any] | None = None,
     traceability: dict[str, Any] | None = None,
     criteria: int = 0,
+    focus: int = 0,
 ) -> EvidenceResult:
     check = gate.get("check") or {}
     commit = gitops.commit_of(workdir)
@@ -122,6 +123,17 @@ def evidence_gate(
             result.reasons.append(
                 f"traceability: no test names {package_id} together with " + ", ".join(absent)
                 + f" (package id and criterion in the test name or a comment on the same line, e.g. \"{package_id} K1\")")
+
+    if focus:
+        # DI-80: the number comes from the checked plan in the journal, not from the work folder.
+        absent = traceability_verify(workdir, package_id, focus, (traceability or {}).get("pattern"), letter="f")
+        result.evidence_items.append(_evidence("review_focus", commit, None, "failed" if absent else "passed",
+                                      ", ".join(absent)))
+        if absent:
+            result.verdict = "failed"
+            result.reasons.append(
+                f"review focus: no test names {package_id} together with " + ", ".join(absent)
+                + f" (in the test name or a comment on the same line, e.g. \"{package_id} F1\")")
 
     if command is not None:
         # In a container without net when the envelope requires isolation (DI-37).
@@ -191,9 +203,10 @@ TEST_PATTERNS = ["tests/**", "test/**", "**/test_*.py", "**/*_test.py", "**/*_te
                "**/__tests__/**"]
 
 
-def traceability_verify(folder: Path, package_id: str, criteria: int, pattern: list[str] | None = None) -> list[str]:
+def traceability_verify(folder: Path, package_id: str, criteria: int, pattern: list[str] | None = None,
+                        letter: str = "k") -> list[str]:
     """Criteria without a test that names them (DI-55). Pure code: a line of a test file must contain the
-    package id and ``K<n>``, e.g. ``def test_di12_k1`` or ``# DI-12 K1``."""
+    package id and ``K<n>``, e.g. ``def test_di12_k1`` or ``# DI-12 K1``. With ``letter="f"`` the same for the cases of the review focus (DI-80)."""
     import re
 
     key_id = re.sub(r"[^a-z0-9]", "", package_id.lower())
@@ -208,9 +221,9 @@ def traceability_verify(folder: Path, package_id: str, criteria: int, pattern: l
             if not re.search(re.escape(key_id) + r"(?!\d)", re.sub(r"[^a-z0-9]", "", line)):
                 continue
             for word in re.split(r"[^a-z0-9]+", line):
-                if re.fullmatch(r"k\d+", word):
+                if re.fullmatch(letter + r"\d+", word):
                     found.add(int(word[1:]))
-    return [f"K{n}" for n in range(1, criteria + 1) if n not in found]
+    return [f"{letter.upper()}{n}" for n in range(1, criteria + 1) if n not in found]
 
 
 def _evidence(kind: str, commit: str | None, command: str | None, result: str, reason: str) -> dict[str, Any]:

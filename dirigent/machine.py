@@ -22,6 +22,7 @@ from . import backlog as backlog_module
 from . import findings as findings_module
 from . import variants as variants_module
 from . import isolation, notification, gitops, envelope, net_guard, usage_limit, redact, swarm, handoff, guard, tracks
+from . import plan as plan_module
 from .playbook import Playbook, Stage
 from .executor import Directory
 from .executor.contract import Assignment, Result, ProcessBook, process_execute, environment_build
@@ -587,6 +588,20 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
                 outcome = self._step_with_fallback(run, package, stage, role, folder, rework)
             if outcome.halt:
                 return outcome.halt
+        if stage.raw.get("plan"):
+            return self._plan_verify(package, stage, folder)
+        return "next"
+
+    def _plan_verify(self, package: Package, stage: Stage, folder: Path) -> str | RunResult:
+        """Form of the plan (DI-80). What later gates need from it goes into the journal, so that a
+        later step cannot shrink the review focus by editing the file."""
+        head = gitops.commit_of(folder) or ""
+        file = plan_module.path(package.id)
+        plan = plan_module.read(gitops.file_in_snapshot(folder, head, file))
+        if plan.defects:
+            return self._rework(package, "plan", f"The plan {file} is not complete:\n- " + "\n- ".join(plan.defects),
+                                stage.name)
+        self.e("plan", package=package.id, stage=stage.name, file=file, commit=head, focus=len(plan.focus))
         return "next"
 
     def _work_paths(self, package_id: str) -> list[str]:
@@ -658,7 +673,8 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
         result = evidence_gate(self.project, folder, package.id, gate, self._work_paths(package.id),
                              self.flow.check_config, approved,
                              int(self.settings.get("timeout_seconds", 3600)), isolation=self._isolation(),
-                             traceability=self.settings.get("traceability"), criteria=len(package.criteria))
+                             traceability=self.settings.get("traceability"), criteria=len(package.criteria),
+                             focus=int((self.plan_current(package.id) or {}).get("focus") or 0))
         if result.verdict == "passed":
             track = self._track_verify(package, folder) if package.track else self._red_before_green(package, folder)
             if track is not None:
@@ -683,7 +699,7 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
                and not (b["evidence_kind"] == "extra" and not b.get("blocked"))}
         # If only traceability or red before green is missing, the tests are to blame, not the implementer
         # (trial with Haiku, 2026-12-02; DI-70).
-        verdict = "tests_missing" if red and red <= {"traceability", "red_before_green"} and not result.no_work \
+        verdict = "tests_missing" if red and red <= {"traceability", "red_before_green", "review_focus"} and not result.no_work \
             and "tests_missing" in gate["way_back"] else "failed"
         return self._rework(package, stage.name, text, gate["way_back"].get(verdict, "implementation"))
 

@@ -372,6 +372,14 @@ stage with `"planning_from": "P2"` only runs for packages from this level on. In
 the plan cross-checked, P4 additionally has a blind draft written without knowledge of the
 plan and compares both. Default is P1: no planning stages.
 
+The plan `docs/planning/<package>-plan.md` has a section `## Review focus` (or `## Prüffokus`): the five
+inputs or failure modes that no task tests and that would most likely hit a user, one line each
+(`- F1: empty file -> message, exit code 0`). If there are fewer, a line `- Fewer: <reason>` says why. The code
+checks the form; if something is missing, the stage starts again, at most three times. Afterwards the
+evidence gate looks for a test per case that names package and case, for example `test_p001_f1_empty_file`
+(evidence `review_focus`); if one is missing, the package goes back to the tests. The code checks that
+the test exists, not whether it is a good one; that stays with the review.
+
 ### Acceptance along the user path
 
 A stage with `"user_path": true` may run commands to use the result

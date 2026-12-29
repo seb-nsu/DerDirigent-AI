@@ -18,6 +18,7 @@ from typing import Any, Callable
 from . import backlog as backlog_module
 from . import findings as findings_module
 from . import variants as variants_module
+from . import plan as plan_module
 from . import isolation, notification, gitops, envelope, net_guard, usage_limit, redact, swarm, guard, tracks
 from .playbook import Playbook, Stage
 from .executor import Directory
@@ -56,6 +57,7 @@ EVIDENCE_GREEN_CHARS = 2000
 DIFF_LIMIT = 150_000
 DIFF_EMBED = 20_000
 DIFF_FILE_LIMIT = 5_000_000
+PLAN_CHARS = 20_000
 AGENTS_PROGRAMS = {"claude-code", "codex", "opencode"}
 
 
@@ -100,6 +102,9 @@ class AssignmentMixin:
         track_text = tracks.assignment_text(package.track)
         if track_text and stage.name in ("tests", "implementation", "review", "acceptance"):
             parts.append(track_text)
+        if stage.raw.get("plan"):
+            parts.append(plan_module.assignment(package.id))
+        parts += self._plan_parts(package, stage, frame)
         parts += self._knowledge_parts(package, frame)
         if stage.raw.get("blind"):
             parts.append("## Blind draft\nDraft the solution from scratch before you read existing drafts, "
@@ -161,6 +166,33 @@ class AssignmentMixin:
             result += " Name in them what you did, what is open and which shortcuts you took."
         parts.append(result)
         return "\n\n".join(parts), package_part + ("\n" + rework["text"] if rework else "")
+
+    def plan_current(self, package_id: str) -> dict[str, Any] | None:
+        """The last checked plan of the package since its last new start (DI-80)."""
+        plan = None
+        for e in self.events():
+            if e.get("package") != package_id:
+                continue
+            if e["kind"] == "approval" and e.get("restart"):
+                plan = None
+            elif e["kind"] == "plan":
+                plan = e
+        return plan
+
+    def _plan_parts(self, package: Package, stage: Stage, frame: Frame) -> list[str]:
+        """The checked plan as data for tests and implementation (DI-80)."""
+        plan = self.plan_current(package.id) if stage.name in ("tests", "implementation") else None
+        if not plan:
+            return []
+        text = gitops.file_in_snapshot(self.project.path, plan["commit"], plan["file"]) or ""
+        head = "## Plan of the package\nThe criteria take precedence over the plan."
+        if stage.name == "tests" and plan.get("focus"):
+            short = re.sub(r"[^a-z0-9]", "", package.id.lower())
+            head += (f" Every case F1 to F{plan['focus']} of the review focus needs a test of its own whose name (or a "
+                     f"comment on the same line) names the package id and the case, such as `test_{short}_f1_...` or "
+                     f"`# {package.id} F1`. The evidence gate checks this in code.")
+        cut = "\n[shortened]" if len(text) > PLAN_CHARS else ""
+        return [head + "\n" + frame.wrap(text[:PLAN_CHARS] + cut, "plan")]
 
     def _knowledge_parts(self, package: Package, frame: Frame) -> list[str]:
         """Lessons of the project and output of ``knowledge.command`` as data (DI-50, DI-52).

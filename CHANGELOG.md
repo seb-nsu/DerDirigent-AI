@@ -16,6 +16,8 @@ with a new major version or with an automatic migration; format changes are alwa
 ### New
 
 - `AGENTS.md` with the rules for coding agents working on this repository; `CLAUDE.md` imports it.
+- Review focus in the plan (DI-80): from planning level P2 on, the plan names the five inputs or failure modes that no
+  task tests. The code checks the form of the plan, and the evidence gate requires a test for every case.
 
 ## [1.0.0] – 2026-12-03
 

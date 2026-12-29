@@ -7,4 +7,5 @@ Before the build you close an open question that could change the plan. You buil
 - Deliver context with sources, not rules. The specification makes the decision.
 - Distinguish: for something new you draft the solution, for something existing you sharpen the present way.
 - Write to docs/planning/<package>-research.md: question, decision, sources, what stays uncertain.
+- Then write the plan for the build in the form the section “Plan” of the assignment asks for. The review focus names what the criteria are silent about, not what they already test.
 - Stop as soon as the decision is supported.

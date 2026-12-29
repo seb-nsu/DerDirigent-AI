@@ -9,6 +9,7 @@ import shutil
 
 import pytest
 
+from test_plan import PLAN
 from conftest import script_good, git
 
 from dirigent import notification, common, usage_limit, redact, wave
@@ -231,7 +232,7 @@ PLANNING_BACKLOG = (
 def test_planning_p3_researched_and_checks_the_plan(machine, project_dir, project):
     _backlog(project_dir, PLANNING_BACKLOG)
     script = script_good()
-    script["steps"]["research.researcher"] = [{"files": {"docs/planning/P-001.md": "# Plan\n"}}]
+    script["steps"]["research.researcher"] = [{"files": {"docs/planning/P-001-plan.md": PLAN}}]
     script["steps"]["plan_cross_check.cross_checker"] = [{"verdict": "viable", "reasoning": {"K1": "ok"}}]
     m = machine(script)
     assert m.run("P-001").result == "waits"
