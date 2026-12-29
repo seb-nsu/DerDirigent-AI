@@ -35,6 +35,8 @@ The notes are also in the head of the respective modules.
   - review focus in the plan: the five cases no task tests, each with a test
     (`dirigent/plan.py`, from `skills/writing-plans/SKILL.md`)
   - every task names what it gets and delivers (same source)
+  - check that every place names the same version (`tools/version_check.py`, from
+    `scripts/bump-version.sh --check`); the comparison with the last release is our addition
 
 ## TokenEconomizer
 
