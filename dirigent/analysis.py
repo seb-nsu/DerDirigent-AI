@@ -15,7 +15,7 @@ from .common import DirigentError, time_read
 if TYPE_CHECKING:
     from .machine import Machine
 
-FAILURE = {"error", "discarded", "aborted", "given_up", "usage_limit", "limited"}
+FAILURE = {"error", "discarded", "aborted", "given_up", "usage_limit", "limited", "loop"}
 
 
 def _first_line(text: Any, length: int = 120) -> str:

@@ -108,6 +108,7 @@ side by side at the same time (at most `parallel`, default 3), each as its own s
 - Related: the [Claude Workflow Plugin](https://github.com/seb-nsu/Claude-Workflow-Plugin) organizes
   the same work in a single Claude Code session; the Dirigent reads its project file and handoff
   and can take over its role texts (`dirigent roles-import`).
+- Releasing a version: [`docs/release.md`](docs/release.md)
 - Rules for coding agents working on this repository (Codex, Claude Code, OpenCode, Cursor): [`AGENTS.md`](AGENTS.md)
 - Security: [`SECURITY.md`](SECURITY.md), changes: [`CHANGELOG.md`](CHANGELOG.md)
 
@@ -120,8 +121,9 @@ of a project once (see [`CHANGELOG.md`](CHANGELOG.md)).
 
 ## State
 
-The core and the backlog items DI-01 to DI-79 are implemented and tested against the mock
-(`python -m pytest`); DI-12 and DI-15 only partly. Ideas from openrig
+The core and the backlog items DI-01 to DI-88 are implemented and tested against the mock
+(`python -m pytest`); DI-12, DI-15 and DI-17 only partly. For every item
+`docs/backlog.csv` names the tests that prove its status (`evidence`) and what is still missing (`gap`). Ideas from openrig
 (Apache-2.0), founder-skill (MIT) and the security-audit skill (MIT) are rewritten
 in our own words; role perspectives from agency-agents (MIT) are included with their license.
 
@@ -149,6 +151,13 @@ the rename to English names (version 1.0).
 - The CI state on the pull request (DI-67) is only tested against a reproduced answer of `gh pr checks`.
 - Issues as packages (DI-72) are only tested against a reproduced answer of `gh issue list`; redirect, token limits,
   best-of-N and replay (DI-73, DI-74, DI-76, DI-77) only against the mock; replay ends at the first hold.
+- The loop guard (DI-82) is only checked against reproduced outputs of Claude Code, Codex and OpenCode, not in a run with a real
+  program; whether test authors with real models trigger it too early is open.
+- The plan with review focus and tasks (DI-80, DI-81) has only run against the mock.
+- The second review with a strong foreign model and hidden notes (DI-83, DI-84) has only run against the mock.
+- Lessons with a detection rule and an expiry date (DI-85) have only run against the mock. That hidden instructions stay inside the
+  data frame (DI-86) is tested against the mock; whether a real model ignores them there is not measured.
+- The release workflow and the version check in the CI (DI-87, DI-88) have not run on GitHub yet; their commands ran locally.
 - `net` with Codex (`tools.web_search`) is not checked against a real Codex.
 - With real executors only Claude Code (Haiku, Sonnet, Opus) has run so far, with the playbook `software`:
   a trial run and the comparison tasks A-01 and A-02 once each, each up to the hold of the acceptance

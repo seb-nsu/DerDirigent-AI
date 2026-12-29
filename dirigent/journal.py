@@ -73,6 +73,7 @@ KINDS = {
     "swarm",
     "wave",
     "knowledge",
+    "plan",
     "handoff",
 }
 

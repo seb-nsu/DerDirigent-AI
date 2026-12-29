@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from . import legacy
+from .catalog import TIERS
 from .common import DirigentError, hash_text, json_read, fits
 
 STANDARD_FOLDER = Path(__file__).parent / "playbooks"
@@ -38,6 +39,12 @@ STAGE_FIELDS = {
     "recheck",
     # cannot be switched off by the switches of the project (DI-49)
     "required",
+    # the stage writes the plan of the package; the code checks its form (DI-80)
+    "plan",
+    # the checker does not see notes and verdicts of the others (DI-83)
+    "independent",
+    # only models of this tier are admitted, no fallback to another one (DI-84)
+    "only_tier",
 }
 # dropped_if_only: patterns; if a package changes only matching paths, the role does not check (DI-47)
 # optional: the role runs only when the project switches it on with "roles": {"<role>": true} (DI-49)
@@ -149,6 +156,12 @@ class Playbook:
                 raise DirigentError(f"stage {raw.get('name')}: recheck must be full or delta")
             if raw.get("planning_from") is not None and raw.get("planning_from") not in PLANNING_LEVELS:
                 raise DirigentError(f"stage {raw.get('name')}: planning_from must be one of {', '.join(PLANNING_LEVELS)}")
+            if raw.get("plan") and raw.get("type") != "execution":
+                raise DirigentError(f"stage {raw.get('name')}: plan needs the type execution")
+            if raw.get("only_tier") not in (None, *TIERS):
+                raise DirigentError(f"stage {raw.get('name')}: only_tier must be one of {', '.join(TIERS)}")
+            if raw.get("independent") and raw.get("type") != "verdict":
+                raise DirigentError(f"stage {raw.get('name')}: independent needs the type verdict")
             if raw.get("type") not in STAGE_TYPES:
                 raise DirigentError(f"stage {raw.get('name')}: unknown type {raw.get('type')!r}")
             stages.append(

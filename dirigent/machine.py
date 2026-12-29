@@ -10,18 +10,21 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
+import contextlib
 import json
 import re
 import secrets
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from . import backlog as backlog_module
 from . import findings as findings_module
 from . import variants as variants_module
 from . import isolation, notification, gitops, envelope, net_guard, usage_limit, redact, swarm, handoff, guard, tracks
+from . import loopguard
+from . import plan as plan_module
 from .playbook import Playbook, Stage
 from .executor import Directory
 from .executor.contract import Assignment, Result, ProcessBook, process_execute, environment_build
@@ -139,7 +142,38 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
                 raise DirigentError(f"main branch {self.project.main_branch} has no commit")
             gitops.worktree_create(self.project.path, folder, self.branch(package_id), base)
         gitops.local_exclude(folder, f"/{NOTES_DIR}/")
+        self._notes_restore(package_id, folder)
         return folder
+
+    def _notes_store(self, package_id: str) -> Path:
+        return self.project.home_dir / "notes_hidden" / _key_id(package_id)
+
+    def _notes_restore(self, package_id: str, folder: Path) -> None:
+        """Puts hidden notes back; after a crash the next run does it. Newer notes stay."""
+        store = self._notes_store(package_id)
+        if not store.is_dir():
+            return
+        target = folder / NOTES_DIR
+        target.mkdir(parents=True, exist_ok=True)
+        for path in sorted(store.iterdir()):
+            if not (target / path.name).exists():
+                shutil.move(str(path), str(target / path.name))
+        shutil.rmtree(store)
+
+    @contextlib.contextmanager
+    def _notes_hidden(self, package_id: str, folder: Path) -> Iterator[None]:
+        """An independent checker finds no notes of the others in the work folder (DI-83).
+
+        They lie outside of it for the duration of the stage, so an isolated executor cannot reach them."""
+        store, notes = self._notes_store(package_id), folder / NOTES_DIR
+        self._notes_restore(package_id, folder)
+        if notes.is_dir():
+            store.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(notes), str(store))
+        try:
+            yield
+        finally:
+            self._notes_restore(package_id, folder)
 
     def package_base(self, folder: Path) -> str:
         result = gitops.git(folder, "merge-base", self.project.main_branch, "HEAD", verify=False)
@@ -206,17 +240,48 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
     # --- Plan -----------------------------------------------------------------
 
     def choice(self, package: Package, stage: Stage, role: str, unsuccessful: int = 0,
-             forbidden: set[str] | None = None) -> Choice:
+             forbidden: set[str] | None = None, foreign_to: str | None = None) -> Choice:
         return choose(
             self.catalog, self.settings, self.project.name, stage.name, role,
             size=package.size, risk=package.risk, failures=unsuccessful,
             forbidden_models=forbidden, overwrite=self.options.roles,
-            available=self.directory.available,
+            available=self.directory.available, only_tier=stage.raw.get("only_tier"),
+            foreign_to=foreign_to if stage.raw.get("only_tier") else None,
         )
+
+    def _entry_of(self, model: str) -> Entry | None:
+        """Catalog entry of a reported model; programs also report longer names (``name-20261001``)."""
+        entries = [e for e in self.catalog.entries if e.model and e.provider]
+        exact = next((e for e in entries if e.model == model), None)
+        return exact or max((e for e in entries if models_equal(e.model, model)), key=lambda e: len(e.model or ""), default=None)
+
+    def provider(self, model: str) -> str | None:
+        entry = self._entry_of(model)
+        return entry.provider if entry else None
+
+    def not_admitted(self, package: Package, stage: Stage, role: str, model: str) -> str | None:
+        """Why the second review does not run (DI-84): the catalog knows other providers than that of
+        ``model``, but no admitted model in the required tier. ``None``: it runs, or nothing foreign
+        exists at all; then the preflight check halts as before (DI-63)."""
+        tier = stage.raw.get("only_tier")
+        if not tier or not stage.raw.get("other_family_as"):
+            return None
+        own = self.provider(model)
+        if own is None:
+            return f"provider of {model} is not in the catalog; that the second model is foreign cannot be checked"
+        if self.choice(package, stage, role, forbidden=self.family(model), foreign_to=own).candidates:
+            return None
+        private = bool(self.settings.get("private"))
+        foreign = [e for e in self.catalog.entries if e.provider and e.provider != own
+                   and e.allowed_for(self.project.name, private)]
+        if not foreign:
+            return None
+        return (f"no admitted model of the tier {tier} of another provider than {own}; present: "
+                + ", ".join(sorted(f"{e.name} ({e.tier})" for e in foreign)))
 
     def family(self, model: str) -> set[str]:
         """All models of the same provider as ``model`` according to the catalog (second check, DI-63)."""
-        provider = next((e.provider for e in self.catalog.entries if e.model == model and e.provider), None)
+        provider = self.provider(model)
         if provider is None:
             return {model}
         return {e.model for e in self.catalog.entries if e.provider == provider and e.model} | {model}
@@ -242,7 +307,15 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
                 family = stage.raw.get("other_family_as")
                 if family and models.get(family):
                     forbidden |= self.family(models[family])  # type: ignore[arg-type]
-                choice = self.choice(package, stage, role, forbidden=forbidden)
+                work_model = models.get(family) if family else None
+                reason_out = self.not_admitted(package, stage, role, work_model) if work_model else None
+                if reason_out:
+                    lines.append({"stage": stage.name, "type": stage.type_, "role": role, "tier": stage.raw["only_tier"],
+                                  "reason": "does not run", "executor": "none", "model": "", "available": True,
+                                  "projection": 0.0, "notices": [reason_out], "strictness": strictness, "warning": reason_out})
+                    continue
+                choice = self.choice(package, stage, role, forbidden=forbidden,
+                                     foreign_to=self.provider(work_model) if work_model else None)
                 entry = choice.first
                 if entry and stage.name not in models:
                     models[stage.name] = entry.model
@@ -523,6 +596,9 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
         if stage.type_ == "gate":
             return self._gate(run, package, stage, folder)
         if stage.type_ == "verdict":
+            if stage.raw.get("independent"):
+                with self._notes_hidden(package.id, folder):
+                    return self._verdict(run, package, stage, folder)
             return self._verdict(run, package, stage, folder)
         if stage.type_ == "external_effect":
             return self._external_effect(run, package, stage, folder)
@@ -587,6 +663,30 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
                 outcome = self._step_with_fallback(run, package, stage, role, folder, rework)
             if outcome.halt:
                 return outcome.halt
+        if stage.raw.get("plan"):
+            return self._plan_verify(package, stage, folder)
+        return "next"
+
+    def _plan_verify(self, package: Package, stage: Stage, folder: Path) -> str | RunResult:
+        """Form of the plan (DI-80). What later gates need from it goes into the journal, so that a
+        later step cannot shrink the review focus by editing the file."""
+        head = gitops.commit_of(folder) or ""
+        file = plan_module.path(package.id)
+
+        def exists(name: str) -> bool:
+            """Is the name a file of the project or a word in its code? Plans do not count."""
+            if gitops.git(folder, "ls-files", "--error-unmatch", "--", f":(literal){name}", verify=False).returncode == 0:
+                return True
+            word = re.split(r"[.:]+", name.strip("."))[-1]
+            return bool(word) and gitops.git(folder, "grep", "-q", "-w", "-F", "-e", word, "--", ".",
+                                             ":(exclude)docs/planning/**", verify=False).returncode == 0
+
+        plan = plan_module.read(gitops.file_in_snapshot(folder, head, file), exists)
+        if plan.defects:
+            return self._rework(package, "plan", f"The plan {file} is not complete:\n- " + "\n- ".join(plan.defects),
+                                stage.name)
+        self.e("plan", package=package.id, stage=stage.name, file=file, commit=head, focus=len(plan.focus),
+               tasks=len(plan.tasks))
         return "next"
 
     def _work_paths(self, package_id: str) -> list[str]:
@@ -658,7 +758,8 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
         result = evidence_gate(self.project, folder, package.id, gate, self._work_paths(package.id),
                              self.flow.check_config, approved,
                              int(self.settings.get("timeout_seconds", 3600)), isolation=self._isolation(),
-                             traceability=self.settings.get("traceability"), criteria=len(package.criteria))
+                             traceability=self.settings.get("traceability"), criteria=len(package.criteria),
+                             focus=int((self.plan_current(package.id) or {}).get("focus") or 0))
         if result.verdict == "passed":
             track = self._track_verify(package, folder) if package.track else self._red_before_green(package, folder)
             if track is not None:
@@ -676,6 +777,11 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
                                  "check the change, then dirigent approve")
             self.e("state", package=package.id, state="done", commit=head)
             return "next"
+        if any(b["evidence_kind"] == "check_command" and b.get("result") == "failed" for b in result.evidence_items):
+            limit = loopguard.count(self.settings)
+            if limit and loopguard.reached(self._calls(package.id, stage.name), limit):
+                command = next(str(b.get("command")) for b in result.evidence_items if b["evidence_kind"] == "check_command")
+                return self._loop_halt(package.id, loopguard.report(command, result.output, limit))
         text = "; ".join(result.reasons)
         if result.output:
             text += "\n\nOutput of the check command (end):\n" + result.output[-6000:]
@@ -683,10 +789,30 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
                and not (b["evidence_kind"] == "extra" and not b.get("blocked"))}
         # If only traceability or red before green is missing, the tests are to blame, not the implementer
         # (trial with Haiku, 2026-12-02; DI-70).
-        verdict = "tests_missing" if red and red <= {"traceability", "red_before_green"} and not result.no_work \
+        verdict = "tests_missing" if red and red <= {"traceability", "red_before_green", "review_focus"} and not result.no_work \
             and "tests_missing" in gate["way_back"] else "failed"
         return self._rework(package, stage.name, text, gate["way_back"].get(verdict, "implementation"))
 
+
+    def _calls(self, package_id: str, stage: str, role: str | None = None) -> list[Any]:
+        """Fingerprints of the calls at a stage since your last approval (DI-82)."""
+        calls: list[Any] = []
+        for e in self.events():
+            if e.get("package") != package_id:
+                continue
+            if e["kind"] == "approval" and e.get("reason") != "usage_limit":
+                calls = []
+            elif e.get("stage") != stage:
+                continue
+            elif e["kind"] == "step_finished" and role in (None, e.get("role")):
+                calls += e.get("calls") or []
+            elif e["kind"] == "evidence" and e.get("call"):
+                calls.append(e["call"])
+        return calls
+
+    def _loop_halt(self, package_id: str, text: str) -> RunResult:
+        return self.halt(package_id, "loop", text, "read the error, change criterion, tests or assignment, then "
+                                                   "dirigent approve (the count starts again)")
 
     def _tests_snapshot(self, package: Package, evidence_kind: str) -> tuple[str | None, list[str], dict[str, bool]]:
         """Commit and files of the last stage tests, plus earlier results of an evidence item per commit."""
@@ -775,13 +901,17 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
             return self.halt(package.id, "discarded", verdict.text())
         commit = gitops.commit_all(folder, f"{package.id} {stage.name}") if changed else None
         self.e("step_finished", step=step, run=run, package=package.id, stage=stage.name, role=stage.type_,
-               status=res.status, reason=res.reason, cost=res.cost, commit=commit, paths=verdict.changed)
+               status=res.status, reason=res.reason, cost=res.cost, commit=commit, paths=verdict.changed,
+               calls=[loopguard.pair(" ".join(command or []), None if res.status == "ok" else res.text)])
         if stage.type_ == "tool" and res.status == "ok":
             self.e("tool", package=package.id, name=stage.name, state="executed")
         if res.status == "ok":
             return "next"
         target = stage.raw.get("way_back")
         if target and res.status == "error" and res.reason.startswith("exit code"):
+            limit = loopguard.count(self.settings)
+            if limit and loopguard.reached(self._calls(package.id, stage.name), limit):
+                return self._loop_halt(package.id, loopguard.report(" ".join(command or []), res.text, limit))
             # A script as verdict: an exit code other than 0 means “failed”, the output is the reasoning.
             return self._rework(package, stage.name, f"{res.reason}\n{res.text[-3000:]}", str(target))
         return self.halt(package.id, "executor", f"{stage.name}: {res.reason}")
@@ -804,6 +934,7 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
         forbidden: set[str] | None = None,
         key_id: str | None = None,
         extra: str | None = None,
+        foreign_to: str | None = None,
     ) -> Outcome:
         """At most three attempts per catalog entry, then fallback, then a hold.
 
@@ -813,7 +944,7 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
         if rework:
             unsuccessful = max(0, self.package_state(package.id)["failures"].get(rework["check"], 0) - 1)
         forbidden = set(forbidden or set()) | self._reserved_for_other(package, stage)
-        choice = self.choice(package, stage, role, unsuccessful=unsuccessful, forbidden=forbidden)
+        choice = self.choice(package, stage, role, unsuccessful=unsuccessful, forbidden=forbidden, foreign_to=foreign_to)
         reasons = list(choice.notices)
         if not choice.candidates:
             return Outcome("limited", halt=RunResult("limited", f"{stage.name}/{role}: " + "; ".join(reasons), package.id))
@@ -884,7 +1015,7 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
                   tried: list[Entry]) -> list[Entry]:
         """Entries of higher tiers with other models, at most two (DI-73). Never downwards, never when
         model or executor of the role are fixed; switch off with ``"redirect": false``."""
-        if self.settings.get("redirect") is False:
+        if self.settings.get("redirect") is False or stage.raw.get("only_tier"):
             return []
         phase = dict((self.settings.get("phases") or {}).get(stage.name) or {})
         default = {**phase, **dict((phase.get("roles") or {}).get(role) or {})}
@@ -991,6 +1122,7 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
             files=self._files_for_model(folder) if not stage.writing else {},
             commands_allowed=bool(stage.raw.get("user_path")) and not stage.writing,
             isolation=self._isolation(),
+            loop_limit=loopguard.count(self.settings), loop_earlier=self._calls(package.id, stage.name, key_id or role),
             **self._net_specs(role, folder),
         )
         base = gitops.commit_of(folder) or ""
@@ -1048,6 +1180,8 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
                 "cost": res.cost, "quantities": res.quantities, "reported": res.reported, "duration": round(res.duration, 2),
                 "commands_count": None if res.commands is None else len(res.commands), "entry": entry.name,
                 "session": res.session}
+        if res.calls:
+            end["calls"] = res.calls[-loopguard.AT_MOST_PAIRS:]
         self._net_rejections(package.id, step)
         if stop_active(self.project.name):
             self.e("step_finished", **end, status="aborted", reason="emergency stop")
@@ -1122,6 +1256,10 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
 
         if res.status != "ok":
             gitops.reset(folder, base)
+            if res.status == "loop":
+                # No new attempt: the same would happen again (DI-82).
+                self.e("step_finished", **end, status="loop", reason=res.reason)
+                return Outcome("loop", halt=self._loop_halt(package.id, f"{stage.name}/{role}: {res.reason}"), result=res)
             self._error_series += 1
             self.e("step_finished", **end, status=res.status, reason=res.reason)
             return Outcome(res.status, result=res)

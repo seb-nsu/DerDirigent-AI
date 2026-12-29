@@ -50,7 +50,7 @@ keys. For the check command and the gates it is always read from the main branch
 | `timeout_seconds` | number | 3600 | time limit per step |
 | `roles` | object | `{}` | per role `true` (switch an optional role on) or `false` (switch off) |
 | `capabilities` | object | `{}` | `{"net": false}` takes the web tools away from roles |
-| `lessons` | object | `{"count": 3}` | number of confirmed lessons per assignment; `"off": true` switches off; `"graph": false` chooses only by keywords |
+| `lessons` | object | `{"count": 3}` | number of confirmed lessons per assignment; `"valid_days"` (default 180) sets the expiry date; `"off": true` switches off; `"graph": false` chooses only by keywords |
 | `knowledge` | object | `{}` | `command` (list), `chars` (default 4000), `timeout_seconds` (default 30) |
 | `handoff` | object | `{"off": false}` | handoff after every package run; `"format": "de"` writes German labels |
 | `traceability` | object | `{"required": false}` | every criterion needs a test that names the package ID and the criterion |
@@ -65,6 +65,7 @@ keys. For the check command and the gates it is always read from the main branch
 | `retro_after_packages` | number | 5 | retro after this many accepted packages |
 | `metrics_minimum_count` | number | 10 | minimum number of runs before metrics are rated |
 | `loop_brake_factor` | number | 5 | halt when a stage costs this much more than usual |
+| `loop_guard` | object | `{"count": 3}` | halt when the same command fails this often with the same error; `"off": true` switches it off |
 | `secrets_exceptions` | list | `[]` | path patterns the secret search skips |
 | `red_before_green` | yes/no | `true` | new tests must be red without the implementation (evidence gate) |
 | `variants` | object | – | best-of-N (DI-76): `count` (2 to 5), `from_risk` (default `high`), `stage` (default `implementation`) |
@@ -135,9 +136,11 @@ it does not name stay from earlier lines.
 | `keywords` | list of lowercase words for the selection |
 | `status` | `proposal`, `open`, `confirmed`, `effective`, `not_effective`, `discarded` |
 | `source` | `retro`, `finding`, `catch_up`, `human` |
+| `detect` | optional, list of `path:PATTERN` or `word:TEXT`: the lesson applies when one of them hits the package; then the keywords do not count |
+| `expires` | optional, last day `YYYY-MM-DD` in assignments; missing in older entries, which do not expire |
 | `place` | only for proposals from context findings: the file where they occurred |
 
-Only entries with `confirmed` or `effective` go into an assignment, chosen by the
+Only entries with `confirmed` or `effective` that have not expired go into an assignment: first those whose `detect` hits, then by the
 overlap of the keywords with the package, on a tie the newer one.
 
 ```json

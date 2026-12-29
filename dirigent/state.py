@@ -40,6 +40,7 @@ REASONS_TEXT = {
     "verdict_halt": "verdict needs your decision",
     "draft_divergent": "blind draft differs",
     "swarm": "swarm without a valid answer",
+    "loop": "same command with the same error several times",
 }
 
 

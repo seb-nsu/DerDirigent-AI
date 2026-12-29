@@ -27,6 +27,25 @@ The notes are also in the head of the respective modules.
   seeded errors (`tests/test_counter_check.py`), waves with separate areas
   (`dirigent/wave.py`).
 
+## superpowers
+
+- Source: https://github.com/obra/superpowers, state `522986dabe61efd8bee711a6ffe30df679cf6195`
+- Licence: MIT, Copyright (c) 2025 Jesse Vincent
+- Ideas taken over, text and code rewritten:
+  - review focus in the plan: the five cases no task tests, each with a test
+    (`dirigent/plan.py`, from `skills/writing-plans/SKILL.md`)
+  - every task names what it gets and delivers (same source)
+  - check that every place names the same version (`tools/version_check.py`, from
+    `scripts/bump-version.sh --check`); the comparison with the last release is our addition
+
+## TokenEconomizer
+
+- Source: https://github.com/microsoft/TokenEconomizer, state `7cdeb264383e9600445b1d86a6d5a4304a540ead`
+- Licence: MIT, Copyright (c) 2026 Microsoft
+- Idea taken over: recognize a loop by the repeated failure from the output of the agent program
+  (`dirigent/loopguard.py`, from `tokeneconomizer/loopguard`). The code is our own; the rule is a fixed count
+  without a judging model.
+
 ## founder-skill
 
 - Source: https://github.com/Jakeschincariol/founder-skill

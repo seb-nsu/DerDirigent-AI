@@ -115,13 +115,22 @@ of the package.
 
 ```
 dirigent lesson demo                              # state
-dirigent lesson demo --new "Always store date values with a time zone" --keywords date,timezone
-dirigent lesson demo --confirm L-03
+dirigent lesson demo --new "Always store date values with a time zone" --detect "path:src/export/**" --detect "word:time zone"
+dirigent lesson demo --confirm L-03               # also renews an expired lesson
 dirigent lesson demo --discard V-02
 dirigent lesson demo --question "date timezone"   # what an assignment on it would get
 ```
 
 `"lessons": {"count": 3}` limits the number per assignment, `"off": true` switches them off.
+
+**Detection rule.** `--detect path:PATTERN` hits when a file of the package matches (in its `area`, named in story or
+criteria, or already changed), `--detect word:TEXT` when the text occurs in story or criteria. One hit is enough. A lesson with a
+rule is chosen first when it hits and never otherwise; without a rule the keywords decide. Proposals from
+recurring findings get a rule from the place of the findings.
+
+**Expiry date.** A lesson applies for 180 days (`"lessons": {"valid_days": 90}` or `--expires 2027-06-30`), then it no longer goes
+into assignments. `dirigent retro` names the expired ones: `--confirm` renews, `--discard` ends them. Lessons from
+before this version have no date and do not expire until you confirm them again.
 
 ### Knowledge graph
 
@@ -236,6 +245,19 @@ The column `track` in the backlog changes what the evidence gate requires:
 It takes a model of a different provider (`provider` in the catalog) than the
 implementation. If the catalog has none, the preflight check halts.
 
+Only a model of the tier `strong` is admitted (`"only_tier": "strong"` in the stage). If the catalog knows only weaker
+models of other providers, the second review does not run; the preflight check, the hold before your
+confirmation and the pull request warn about it. A fixed `model` or `tier` in `phases` does not change this:
+the tier in the catalog counts, and you assign it. If the program reports another model than an admitted one,
+the package halts. The reason: in a study ([arXiv 2610.01471](https://arxiv.org/abs/2610.01471)) a weaker foreign
+reviewer scored no higher than a fresh check by the same model. The study could not separate
+whether the difference comes from the other provider or from the strength of the model.
+
+The second reviewer checks blind (`"independent": true` in the stage): its assignment names neither verdict nor findings of
+the first review, and during the stage the notes of all other steps lie outside the work folder. The
+current journal is outside it as well. In a container the reviewer cannot reach them; without a container an
+agent program could still open them by their full path.
+
 Further optional specialist roles in the review: `frontend`, `performance`, `operations`, `devops`,
 `database`, `incident`, `data` and `payments`.
 
@@ -318,6 +340,10 @@ applies as for the backlog; the command says for each issue whether it is ready 
 id is already in the backlog, the row in the backlog applies. The pull request only names the issue
 as a reference and does not close it.
 
+An issue is foreign text, and its author can change it later. In the assignments story and criteria from issues
+stand in the data frame like diff and notes, and the command reports passages that address a checker or the
+rules (`GH-12: text addresses a checker …`). Read an issue before you give it the label: it still says what is built.
+
 ## Catalog and tiers
 
 The catalog (`dirigent/catalog/catalog.json` or the path from `catalog`)
@@ -371,6 +397,26 @@ stage with `"planning_from": "P2"` only runs for packages from this level on. In
 `software`: P2 researches and writes a plan under `docs/planning/`, P3 has
 the plan cross-checked, P4 additionally has a blind draft written without knowledge of the
 plan and compares both. Default is P1: no planning stages.
+
+The plan `docs/planning/<package>-plan.md` has a section `## Review focus` (or `## Prüffokus`): the five
+inputs or failure modes that no task tests and that would most likely hit a user, one line each
+(`- F1: empty file -> message, exit code 0`). If there are fewer, a line `- Fewer: <reason>` says why. The code
+checks the form; if something is missing, the stage starts again, at most three times. Afterwards the
+evidence gate looks for a test per case that names package and case, for example `test_p001_f1_empty_file`
+(evidence `review_focus`); if one is missing, the package goes back to the tests. The code checks that
+the test exists, not whether it is a good one; that stays with the review.
+
+Every task of the plan names what it gets and what it delivers, with exact names in backticks:
+
+```
+### Task 2: import
+- Gets: `read_rows(path: Path) -> list[Row]`
+- Delivers: `import_file(path: Path) -> int`
+```
+
+(`### Aufgabe`, `Bekommt` and `Liefert` work too.) The code compares them: a name a task gets must come from an
+earlier task, with the same signature, or already exist in the project. For existing names it only looks for the
+word in the tracked files.
 
 ### Acceptance along the user path
 
@@ -446,6 +492,15 @@ escalation of the tier. The catalog switches to another executor; if none
 has quota left, the package waits with the reason `usage_limit` and continues by itself after the
 reset with the next `dirigent run` or nightly run.
 `dirigent approve demo P-001 --decision lift` lifts the remembered limits.
+
+**Loop guard.** If the same command fails with the same error for the third time, the package halts with the
+reason `loop` and names command and error. “The same” means: the whole output matches, apart from durations,
+times, addresses and temporary folders; another value in an assertion is another error. If the command
+succeeds in between, or you approve, the count starts again. With `claude-code`, `codex` and `opencode` the Dirigent
+reads along and ends the program right away; it counts per role across attempts and rounds. The evidence gate counts the
+same way: a check command that is red three times with the same output halts before a further round. After your
+approval the next round counts as usual, so the escalation to a higher tier still applies.
+`"loop_guard": {"count": 4}` changes the number (at least 2), `{"off": true}` switches it off.
 
 **Notification.** In `$DIRIGENT_HOME/notification.json` (not in the project):
 

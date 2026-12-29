@@ -13,10 +13,33 @@ with a new major version or with an automatic migration; format changes are alwa
   only on main, weekly and on request.
 - The ground rules of every assignment and the guardrails role name `AGENTS.md` next to
   `CLAUDE.md` as rules of the project, so Codex and OpenCode projects are covered too.
+- The second review only runs with a model of the tier `strong` of another provider (DI-84, stage field `only_tier`). With a weaker
+  one, which was admitted until now, it does not run and the Dirigent warns.
 
 ### New
 
 - `AGENTS.md` with the rules for coding agents working on this repository; `CLAUDE.md` imports it.
+- Review focus in the plan (DI-80): from planning level P2 on, the plan names the five inputs or failure modes that no
+  task tests. The code checks the form of the plan, and the evidence gate requires a test for every case.
+- Every task of a plan names what it gets and what it delivers with exact names (DI-81); the code compares the names and
+  signatures between the tasks and with the project.
+- Loop guard (DI-82): the same command with the same error for the third time ends the step and halts the package with
+  the reason `loop`. Setting `loop_guard`; new optional field `calls` (fingerprints) in the journal.
+- The second review checks blind (DI-83): stage field `independent`. Until now the notes of the first reviewers lay in the
+  work folder, where an agent program could read them.
+- The provider of the implementation is also recognized when the program reports a longer model name than the catalog
+  has (`name-20261001`); before, a model of the same provider could then count as another family (DI-84).
+- Lessons have a detection rule and an expiry date (DI-85): `dirigent lesson --detect` and `--expires`, setting
+  `lessons.valid_days`, new optional fields `detect` and `expires` in `lessons.jsonl` (format stays 1). `dirigent retro` names
+  expired lessons.
+- Story and criteria from GitHub issues and the file names in the list of callers now stand in the data frame of the assignment;
+  until now a hidden instruction there looked like part of the assignment. `dirigent issues` reports such passages (DI-86).
+- Version check (DI-87): `python tools/version_check.py`. In the CI a pull request fails when a shipped file changed but the
+  version did not rise. The version is now 1.1.0.
+- A pushed tag `v1.2.3` starts the build and creates a draft of the release (DI-88); steps in `docs/release.md`.
+- `docs/backlog.csv` names per item the tests that prove its status, the real release and what is missing; a test checks
+  that they exist. DI-17 is now `partly`: `budget_total` of the envelope is required but not enforced. New tests for
+  planning level P4 (DI-30) and the causes of findings (DI-27), which had none.
 
 ## [1.0.0] – 2026-12-03
 

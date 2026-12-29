@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 from typing import Any, Iterator
 
-from .. import usage_limit
+from .. import loopguard, usage_limit
 from .contract import Assignment, Executor, Result, ProcessBook, cost_from_quantities, process_execute
 from .. import isolation
 
@@ -53,8 +53,13 @@ class AgentsProgram(Executor):
     def analyze(self, assignment: Assignment, output: str) -> Result:
         raise NotImplementedError
 
+    def calls(self, event: dict[str, Any], pending: dict[str, str]) -> list[loopguard.Call]:
+        """Finished shell calls in one event of the output, for the loop guard (DI-82)."""
+        return []
+
     def execute(self, assignment: Assignment, book: ProcessBook | None = None) -> Result:
         command, input_ = self.command(assignment)
+        watch = loopguard.Watch(assignment.loop_limit, assignment.loop_earlier, self.calls)
         run = isolation.execute(
             assignment.isolation,
             command,
@@ -64,18 +69,23 @@ class AgentsProgram(Executor):
             book,
             {"step": assignment.step, "package": assignment.package, "executor": self.name},
             input_=input_,
+            watch=watch.line if assignment.loop_limit else None,
         )
         if run.aborted == "start_failed":
             return Result(status="limited", reason=f"{self.name} could not be started: {run.error}")
         result = self.analyze(assignment, run.output)
         result.duration = run.duration
-        if run.aborted:
+        result.calls = watch.pairs
+        if run.aborted == "loop":
+            result.status = "loop"
+            result.reason = watch.text
+        elif run.aborted:
             result.status = "aborted"
             result.reason = run.aborted
         elif run.code not in (0, None) and result.status == "ok":
             result.status = "error"
             result.reason = f"exit code {run.code}: {run.error.strip()[-500:]}"
-        if result.status != "ok":
+        if result.status not in ("ok", "loop"):
             limit = usage_limit.detect(result.text[-5000:] + "\n" + result.reason + "\n" + run.output[-20000:] + "\n" + run.error[-5000:])
             if limit:
                 result.status = "usage_limit"
@@ -91,6 +101,9 @@ class AgentsProgram(Executor):
 class ClaudeCode(AgentsProgram):
     name = "claude-code"
     program = "claude"
+
+    def calls(self, event: dict[str, Any], pending: dict[str, str]) -> list[loopguard.Call]:
+        return loopguard.claude_calls(event, pending)
 
     def capabilities(self) -> dict[str, tuple[bool, str]]:
         return {
@@ -216,6 +229,9 @@ class OpenCode(_Tolerant):
     name = "opencode"
     program = "opencode"
 
+    def calls(self, event: dict[str, Any], pending: dict[str, str]) -> list[loopguard.Call]:
+        return loopguard.opencode_calls(event, pending)
+
     def capabilities(self) -> dict[str, tuple[bool, str]]:
         return {
             "write": (True, "tools in the program"),
@@ -237,6 +253,9 @@ class OpenCode(_Tolerant):
 class Codex(_Tolerant):
     name = "codex"
     program = "codex"
+
+    def calls(self, event: dict[str, Any], pending: dict[str, str]) -> list[loopguard.Call]:
+        return loopguard.codex_calls(event, pending)
 
     def capabilities(self) -> dict[str, tuple[bool, str]]:
         return {

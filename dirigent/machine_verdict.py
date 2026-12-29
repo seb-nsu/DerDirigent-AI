@@ -103,7 +103,15 @@ class VerdictMixin:
                                  f"model of stage {family} is not recorded; the rule “{stage.name} never from the "
                                  f"model family of {family}” cannot be checked")
             forbidden |= self.family(model)
+        foreign_to = self.provider(model) if family else None
         roles = self.flow.roles_for(stage, self.strictness(stage.name))
+        if family:
+            reason = next(filter(None, (self.not_admitted(package, stage, r, model) for r in roles)), None)
+            if reason:
+                for role in roles:
+                    if not self._skipped_reported(package.id, stage.name, role):
+                        self.e("role_skipped", package=package.id, stage=stage.name, role=role, reason=reason, warning=True)
+                return "next"
         nb = ps["rework"]
         if nb and nb.get("used_up") and nb.get("check") == stage.name and nb.get("only_roles"):
             roles = [r for r in roles if r in nb["only_roles"]]
@@ -136,7 +144,7 @@ class VerdictMixin:
         completed = {r: e for r, e in completed.items() if valid(e)}
         analyses: dict[str, dict[str, Any]] = {}
         open_ = [r for r in roles if not (r in completed and completed[r].get("analysis"))]
-        parallel = self._parallel_first_attempts(run, package, stage, open_, folder, reviewer, forbidden)
+        parallel = self._parallel_first_attempts(run, package, stage, open_, folder, reviewer, forbidden, foreign_to)
         for role in roles:
             if role in completed and completed[role].get("analysis"):
                 analyses[role] = completed[role]["analysis"]
@@ -145,9 +153,18 @@ class VerdictMixin:
             if outcome is not None and outcome.halt:
                 return outcome.halt
             if outcome is None or outcome.status != "ok":
-                outcome = self._step_with_fallback(run, package, stage, role, folder, None, reviewer=reviewer, forbidden=forbidden)
+                outcome = self._step_with_fallback(run, package, stage, role, folder, None, reviewer=reviewer, forbidden=forbidden,
+                                                   foreign_to=foreign_to)
             if outcome.halt:
                 return outcome.halt
+            if family and stage.raw.get("only_tier"):
+                # DI-84: a program that silently took another model does not count as the second review.
+                ran = ((outcome.result.reported if outcome.result else None) or {}).get("model")
+                entry = self._entry_of(ran) if ran else None
+                if ran and (entry is None or entry.tier != stage.raw["only_tier"] or entry.provider == foreign_to):
+                    return self.halt(package.id, "not_evidenced",
+                                     f"{stage.name} ran on {ran}; admitted is only a {stage.raw['only_tier']} model of another "
+                                     f"provider than {foreign_to}", "check the executor or the catalog, then dirigent approve")
             if other:
                 reported = (outcome.reported or {}).get("model")
                 if not reported:
@@ -339,7 +356,8 @@ class VerdictMixin:
             limit = min(limit, int(self._envelope.get("parallel", 1) or 1))
         return max(1, limit)
 
-    def _parallel_first_attempts(self, run, package, stage, roles, folder, reviewer, forbidden) -> dict[str, Outcome]:
+    def _parallel_first_attempts(self, run, package, stage, roles, folder, reviewer, forbidden,
+                                 foreign_to=None) -> dict[str, Outcome]:
         """First attempt of several reading roles at the same time.
 
         Preparing (envelope, budget, reservation, ``step_started``) and
@@ -353,7 +371,7 @@ class VerdictMixin:
         prepared: dict[str, tuple[Any, Any]] = {}
         results: dict[str, Outcome] = {}
         for role in roles:
-            choice = self.choice(package, stage, role, unsuccessful=0, forbidden=forbidden)
+            choice = self.choice(package, stage, role, unsuccessful=0, forbidden=forbidden, foreign_to=foreign_to)
             for entry in choice.candidates:
                 exe = self.directory.fetch(entry.executor)
                 if exe is None or not exe.available()[0] or usage_limit.active(entry.executor):

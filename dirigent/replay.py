@@ -25,7 +25,7 @@ from .common import DirigentError
 if TYPE_CHECKING:
     from .machine import Machine
 
-FAILURE_STATUS = {"error", "aborted", "usage_limit", "limited"}
+FAILURE_STATUS = {"error", "aborted", "usage_limit", "limited", "loop"}
 
 
 def _role(role: str) -> str:

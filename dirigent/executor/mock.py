@@ -9,7 +9,8 @@ in order; the last one applies to all further calls::
 
 Fields of an action: files, delete, note, verdict, findings, reasoning,
 status (also usage_limit, with until), cost (number or null for unknown), unit, model (null: reports
-none), commands (null: no command log), hang (seconds), crash.
+none), commands (null: no command log), calls (list of [command, error or null], for the
+loop guard), hang (seconds), crash.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from .. import loopguard
 from ..common import json_read, lock, time_text
 from .contract import Assignment, Executor, Result, ProcessBook, process_execute
 
@@ -112,6 +114,11 @@ class Mock(Executor):
             )
             if run.aborted:
                 return Result(status="aborted", reason=run.aborted, duration=run.duration)
+        watch = loopguard.Watch(assignment.loop_limit, assignment.loop_earlier)
+        for command, error in action.get("calls") or []:
+            if watch.add(command, error):
+                return Result(status="loop", reason=watch.text, cost={"amount": 0.0, "unit": self.script.get("unit", "USD")},
+                              commands=[c for c, _ in action["calls"]], calls=watch.pairs)
         for path, content in (action.get("files") or {}).items():
             target = assignment.workdir / path
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -150,4 +157,5 @@ class Mock(Executor):
             tools=list(action.get("tools", [])),
             reason=action.get("reason", ""),
             until=action.get("until"),
+            calls=watch.pairs,
         )

@@ -375,6 +375,13 @@ def b_retro(a) -> int:
         print("New lesson proposals from context findings (confirm with dirigent lesson PROJECT --confirm ID):")
         for text in proposals:
             print(f"- {text}")
+    from . import lessons
+
+    old = [e for e in lessons.snapshot(machine.project).values() if e.get("status") in lessons.IN_ASSIGNMENT and lessons.expired(e)]
+    if old:
+        print("Expired lessons, no longer in assignments (dirigent lesson PROJECT --confirm ID or --discard ID):")
+        for e in old:
+            print(f"- {e['id']}: {e.get('applies', '')}")
     print("Proposals for the catalog:")
     for text in retro.catalog_proposals(machine):
         print(f"- {text}")
@@ -387,23 +394,29 @@ def b_lesson(a) -> int:
     project = Project.load(a.project)
     if a.new:
         key = [w.strip().lower() for w in (a.keywords or "").split(",") if w.strip()] or None
-        entry = lessons.new(project, a.new, occasion=a.occasion or "", evidence=a.evidence or "", keywords_listing=key)
-        print(f"Neu: {entry['id']}")
+        entry = lessons.new(project, a.new, occasion=a.occasion or "", evidence=a.evidence or "", keywords_listing=key,
+                            detect=a.detect, expires=a.expires)
+        print(f"Neu: {entry['id']}, applies until {entry['expires']}")
+        if not a.detect:
+            print("No detection rule; the keywords decide. Better: --detect path:src/** or --detect word:TEXT")
     for key_id in a.confirm or []:
-        lessons.status_set(project, key_id, "confirmed")
-        print(f"{key_id}: confirmed")
+        entry = lessons.status_set(project, key_id, "confirmed", detect=a.detect, expires=a.expires)
+        print(f"{key_id}: confirmed, applies until {entry['expires']}")
     for key_id in a.discard or []:
         lessons.status_set(project, key_id, "discarded")
         print(f"{key_id}: discarded")
     if a.question:
-        hits = lessons.selection(lessons.snapshot(project), a.question, a.count)
+        hits = lessons.selection(lessons.snapshot(project), a.question, a.count, files=a.question.split())
         print(lessons.assignment_text(hits) or "no matching confirmed lesson")
         return 0
     entries = lessons.snapshot(project)
     if not entries:
         print(f"No entries in {lessons.path(project)}")
     for e in entries.values():
-        print(f"{e['id']} [{e.get('status')}] {e.get('applies', '')}")
+        marks = [f"detect {', '.join(map(str, e['detect']))}"] if e.get("detect") else []
+        if e.get("expires"):
+            marks.append(f"expired since {e['expires']}" if lessons.expired(e) else f"until {e['expires']}")
+        print(f"{e['id']} [{e.get('status')}] {e.get('applies', '')}" + (f" ({'; '.join(marks)})" if marks else ""))
     return 0
 
 
@@ -442,6 +455,7 @@ def b_analyze(a) -> int:
 def b_issues(a) -> int:
     from . import issues
     from .backlog import from_row, intake_gate
+    from .frame import address_find
 
     m = _machine(a.project)
     snapshot = issues.fetch(m.project, a.repo, a.label)
@@ -450,6 +464,11 @@ def b_issues(a) -> int:
     for line in snapshot["lines"]:
         defects = intake_gate(from_row(line), m.flow.intake)
         print(f"- {line['id']} {line['story']}: " + ("intake gate: " + "; ".join(defects) if defects else "ready to start"))
+        places = address_find("\n".join([line["story"], *line["criteria"]]))
+        if places:
+            text = f"{line['id']}: text addresses a checker or the rules: " + "; ".join(f"“{p}”" for p in places)
+            m.e("notice", text=text)
+            print(f"  ! {text}")
     return 0
 
 
@@ -742,6 +761,9 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("project"); s.add_argument("--new", help="what applies from now on"); s.add_argument("--occasion")
     s.add_argument("--evidence"); s.add_argument("--keywords", help="separated by commas")
     s.add_argument("--confirm", action="append"); s.add_argument("--discard", action="append")
+    s.add_argument("--detect", action="append", metavar="RULE",
+                   help="rule by which the code recognizes that the lesson applies: path:PATTERN or word:TEXT (DI-85)")
+    s.add_argument("--expires", metavar="YYYY-MM-DD", help="last day the lesson applies (default: lessons.valid_days, 180)")
     s.add_argument("--question", help="show the best-matching confirmed lessons for a text")
     s.add_argument("--count", type=int, default=3)
     s.set_defaults(f=b_lesson)
