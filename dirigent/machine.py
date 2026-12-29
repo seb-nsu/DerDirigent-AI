@@ -240,17 +240,48 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
     # --- Plan -----------------------------------------------------------------
 
     def choice(self, package: Package, stage: Stage, role: str, unsuccessful: int = 0,
-             forbidden: set[str] | None = None) -> Choice:
+             forbidden: set[str] | None = None, foreign_to: str | None = None) -> Choice:
         return choose(
             self.catalog, self.settings, self.project.name, stage.name, role,
             size=package.size, risk=package.risk, failures=unsuccessful,
             forbidden_models=forbidden, overwrite=self.options.roles,
-            available=self.directory.available,
+            available=self.directory.available, only_tier=stage.raw.get("only_tier"),
+            foreign_to=foreign_to if stage.raw.get("only_tier") else None,
         )
+
+    def _entry_of(self, model: str) -> Entry | None:
+        """Catalog entry of a reported model; programs also report longer names (``name-20261001``)."""
+        entries = [e for e in self.catalog.entries if e.model and e.provider]
+        exact = next((e for e in entries if e.model == model), None)
+        return exact or max((e for e in entries if models_equal(e.model, model)), key=lambda e: len(e.model or ""), default=None)
+
+    def provider(self, model: str) -> str | None:
+        entry = self._entry_of(model)
+        return entry.provider if entry else None
+
+    def not_admitted(self, package: Package, stage: Stage, role: str, model: str) -> str | None:
+        """Why the second review does not run (DI-84): the catalog knows other providers than that of
+        ``model``, but no admitted model in the required tier. ``None``: it runs, or nothing foreign
+        exists at all; then the preflight check halts as before (DI-63)."""
+        tier = stage.raw.get("only_tier")
+        if not tier or not stage.raw.get("other_family_as"):
+            return None
+        own = self.provider(model)
+        if own is None:
+            return f"provider of {model} is not in the catalog; that the second model is foreign cannot be checked"
+        if self.choice(package, stage, role, forbidden=self.family(model), foreign_to=own).candidates:
+            return None
+        private = bool(self.settings.get("private"))
+        foreign = [e for e in self.catalog.entries if e.provider and e.provider != own
+                   and e.allowed_for(self.project.name, private)]
+        if not foreign:
+            return None
+        return (f"no admitted model of the tier {tier} of another provider than {own}; present: "
+                + ", ".join(sorted(f"{e.name} ({e.tier})" for e in foreign)))
 
     def family(self, model: str) -> set[str]:
         """All models of the same provider as ``model`` according to the catalog (second check, DI-63)."""
-        provider = next((e.provider for e in self.catalog.entries if e.model == model and e.provider), None)
+        provider = self.provider(model)
         if provider is None:
             return {model}
         return {e.model for e in self.catalog.entries if e.provider == provider and e.model} | {model}
@@ -276,7 +307,15 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
                 family = stage.raw.get("other_family_as")
                 if family and models.get(family):
                     forbidden |= self.family(models[family])  # type: ignore[arg-type]
-                choice = self.choice(package, stage, role, forbidden=forbidden)
+                work_model = models.get(family) if family else None
+                reason_out = self.not_admitted(package, stage, role, work_model) if work_model else None
+                if reason_out:
+                    lines.append({"stage": stage.name, "type": stage.type_, "role": role, "tier": stage.raw["only_tier"],
+                                  "reason": "does not run", "executor": "none", "model": "", "available": True,
+                                  "projection": 0.0, "notices": [reason_out], "strictness": strictness, "warning": reason_out})
+                    continue
+                choice = self.choice(package, stage, role, forbidden=forbidden,
+                                     foreign_to=self.provider(work_model) if work_model else None)
                 entry = choice.first
                 if entry and stage.name not in models:
                     models[stage.name] = entry.model
@@ -895,6 +934,7 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
         forbidden: set[str] | None = None,
         key_id: str | None = None,
         extra: str | None = None,
+        foreign_to: str | None = None,
     ) -> Outcome:
         """At most three attempts per catalog entry, then fallback, then a hold.
 
@@ -904,7 +944,7 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
         if rework:
             unsuccessful = max(0, self.package_state(package.id)["failures"].get(rework["check"], 0) - 1)
         forbidden = set(forbidden or set()) | self._reserved_for_other(package, stage)
-        choice = self.choice(package, stage, role, unsuccessful=unsuccessful, forbidden=forbidden)
+        choice = self.choice(package, stage, role, unsuccessful=unsuccessful, forbidden=forbidden, foreign_to=foreign_to)
         reasons = list(choice.notices)
         if not choice.candidates:
             return Outcome("limited", halt=RunResult("limited", f"{stage.name}/{role}: " + "; ".join(reasons), package.id))
@@ -975,7 +1015,7 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
                   tried: list[Entry]) -> list[Entry]:
         """Entries of higher tiers with other models, at most two (DI-73). Never downwards, never when
         model or executor of the role are fixed; switch off with ``"redirect": false``."""
-        if self.settings.get("redirect") is False:
+        if self.settings.get("redirect") is False or stage.raw.get("only_tier"):
             return []
         phase = dict((self.settings.get("phases") or {}).get(stage.name) or {})
         default = {**phase, **dict((phase.get("roles") or {}).get(role) or {})}

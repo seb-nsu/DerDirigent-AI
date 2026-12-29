@@ -152,6 +152,7 @@ the rename to English names (version 1.0).
 - The loop guard (DI-82) is only checked against reproduced outputs of Claude Code, Codex and OpenCode, not in a run with a real
   program; whether test authors with real models trigger it too early is open.
 - The plan with review focus and tasks (DI-80, DI-81) has only run against the mock.
+- The second review with a strong foreign model and hidden notes (DI-83, DI-84) has only run against the mock.
 - `net` with Codex (`tools.web_search`) is not checked against a real Codex.
 - With real executors only Claude Code (Haiku, Sonnet, Opus) has run so far, with the playbook `software`:
   a trial run and the comparison tasks A-01 and A-02 once each, each up to the hold of the acceptance

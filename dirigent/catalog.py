@@ -170,8 +170,13 @@ def choose(
     forbidden_models: set[str] | None = None,
     overwrite: dict[str, str] | None = None,
     available: Callable[[str], bool] | None = None,
+    only_tier: str | None = None,
+    foreign_to: str | None = None,
 ) -> Choice:
-    """Chooses tier and candidates for a step. Pure, without side effects."""
+    """Chooses tier and candidates for a step. Pure, without side effects.
+
+    ``only_tier`` admits only entries the catalog itself lists in this tier, neither raised nor lowered nor
+    replaced by a fixed model (DI-84). ``foreign_to`` admits only entries of a known other provider."""
     phase = dict((settings.get("phases") or {}).get(stage) or {})
     role_cfg = dict((phase.get("roles") or {}).get(role) or {})
     phase.pop("roles", None)
@@ -183,13 +188,18 @@ def choose(
     tier, reasons = tier_choose(
         base_value, stage, size, risk, failures, settings.get("tier_choice") or {}
     )
+    if only_tier:
+        tier, reasons = only_tier, ["the only tier admitted at this stage"]
     notices: list[str] = []
     private = bool(settings.get("private"))
     forbidden = forbidden_models or set()
 
     def candidates_for(tier_x: str) -> list[Entry]:
-        listing = [e for e in catalog.entries if e.tier == tier_x]
-        if default.get("executor"):
+        listing = [copy.deepcopy(e) if only_tier else e for e in catalog.entries if e.tier == tier_x]
+        if only_tier:
+            listing = [e for e in listing if default.get("executor") in (None, "", e.executor)
+                       and default.get("model") in (None, "", e.model)]
+        elif default.get("executor"):
             listing = [e for e in listing if e.executor == default["executor"]]
             if not listing:
                 template = next((e for e in catalog.entries if e.executor == default["executor"]), None)
@@ -197,7 +207,7 @@ def choose(
                     return []
                 listing = [copy.deepcopy(template)]
                 listing[0].tier = tier_x
-        if default.get("model"):
+        if default.get("model") and not only_tier:
             adjusted = []
             for entry in listing or [e for e in catalog.entries if e.tier == tier_x][:1]:
                 entry = copy.deepcopy(entry)
@@ -212,12 +222,14 @@ def choose(
         if len(allowed) < len(listing):
             notices.append(f"{len(listing) - len(allowed)} entry/entries not approved for {project}")
         allowed = [e for e in allowed if not (e.model and e.model in forbidden)]
+        if foreign_to is not None:
+            allowed = [e for e in allowed if e.provider and e.provider != foreign_to]
         if available is not None:
             allowed.sort(key=lambda e: not available(e.executor))
         return allowed
 
     candidates = candidates_for(tier)
-    if not candidates and tier != base_value:
+    if not candidates and tier != base_value and not only_tier:
         # A raise breaks a limit: it stays at the allowed value.
         index = TIERS.index(tier)
         while index > 0 and not candidates:

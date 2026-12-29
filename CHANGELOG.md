@@ -12,6 +12,8 @@ with a new major version or with an automatic migration; format changes are alwa
   only on main, weekly and on request.
 - The ground rules of every assignment and the guardrails role name `AGENTS.md` next to
   `CLAUDE.md` as rules of the project, so Codex and OpenCode projects are covered too.
+- The second review only runs with a model of the tier `strong` of another provider (DI-84, stage field `only_tier`). With a weaker
+  one, which was admitted until now, it does not run and the Dirigent warns.
 
 ### New
 
@@ -24,6 +26,8 @@ with a new major version or with an automatic migration; format changes are alwa
   the reason `loop`. Setting `loop_guard`; new optional field `calls` (fingerprints) in the journal.
 - The second review checks blind (DI-83): stage field `independent`. Until now the notes of the first reviewers lay in the
   work folder, where an agent program could read them.
+- The provider of the implementation is also recognized when the program reports a longer model name than the catalog
+  has (`name-20261001`); before, a model of the same provider could then count as another family (DI-84).
 
 ## [1.0.0] – 2026-12-03
 

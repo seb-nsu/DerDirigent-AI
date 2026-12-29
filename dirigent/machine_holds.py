@@ -73,6 +73,19 @@ class HoldMixin:
             self.e("notice", package=package.id, text=f"pull request not opened ({reason}); submit branch {self.branch(package.id)} by hand")
         return "next"
 
+    def _not_run(self, package_id: str) -> list[str]:
+        """Checks that did not run although they are switched on (DI-84), since the last pass."""
+        warnings: dict[str, str] = {}
+        for e in self.events():
+            if e.get("package") != package_id:
+                continue
+            if e["kind"] == "role_skipped" and e.get("warning"):
+                warnings[f"{e['stage']}/{e['role']}"] = str(e.get("reason"))
+            elif e["kind"] == "stage_reached" or (e["kind"] == "approval" and e.get("restart")):
+                for key in [k for k in warnings if k.startswith(f"{e.get('stage')}/") or e["kind"] == "approval"]:
+                    del warnings[key]
+        return [f"{key} did not run: {reason}" for key, reason in warnings.items()]
+
     def pr_text(self, package: Package) -> str:
         ps = self.package_state(package.id)
         evidence = ps["last_evidence"] or {}
@@ -82,6 +95,7 @@ class HoldMixin:
             + f"Acceptance criteria:\n{package.criteria_text}\n\n"
             f"Evidence gate: {evidence.get('result', 'not_checked')} for commit {evidence.get('commit', 'missing')}.\n"
             f"Rounds: {ps['rounds_total']}. State: {ps['state'] or 'open'}.\n\n"
+            + "".join(f"Warning: {w}.\n\n" for w in self._not_run(package.id))
             + (f"Variants of the implementation, chosen V{ps['variants']['chosen']}:\n"
                + "\n".join(variants_module.text(ps["variants"]["variants"])) + "\n\n" if ps.get("variants") else "")
             + "This pull request stays a draft until you confirm the acceptance (dirigent approve). "
@@ -113,7 +127,8 @@ class HoldMixin:
         if reason == "acceptance_confirm":
             if ps["state"] in STATES[2:]:
                 return "next"
-            return self.halt(package.id, reason, "acceptance passed, your confirmation is missing", "dirigent approve")
+            return self.halt(package.id, reason, "; ".join(["acceptance passed, your confirmation is missing",
+                                                            *self._not_run(package.id)]), "dirigent approve")
         if reason == "merge":
             if ps["merged"] or self._is_merged(package.id, folder):
                 if not ps["merged"]:

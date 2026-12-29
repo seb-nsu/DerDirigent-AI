@@ -116,7 +116,8 @@
         "second_reviewer"
       ],
       "other_family_as": "implementation",
-      "independent": true
+      "independent": true,
+      "only_tier": "strong"
     },
     {
       "name": "acceptance",

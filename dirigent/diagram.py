@@ -70,7 +70,8 @@ def parallel(stage: Stage) -> bool:
 
 def model_hint(stage: Stage) -> str:
     if stage.raw.get("other_family_as"):
-        return f"other model family than {stage.raw['other_family_as']}"
+        return f"other model family than {stage.raw['other_family_as']}" + (
+            f", only {stage.raw['only_tier']}" if stage.raw.get("only_tier") else "")
     if stage.raw.get("other_model_as"):
         return f"other model than {stage.raw['other_model_as']}"
     if stage.type_ == "swarm" and parallel(stage):
@@ -249,7 +250,9 @@ def _card_content(flow: Playbook, stage: Stage, edges: list[tuple[str, str, str]
         marks.append((f"≠ family {stage.raw['other_family_as']}", "other"))
     elif stage.raw.get("other_model_as"):
         marks.append((f"≠ model {stage.raw['other_model_as']}", "other"))
-    tier = _tier(stage)
+    if stage.raw.get("only_tier"):
+        marks.append((f"only {stage.raw['only_tier']}", "other"))
+    tier = None if stage.raw.get("only_tier") else _tier(stage)
     if tier:
         marks.append((f"model: {tier}", "dirigent"))
     if stage.raw.get("planning_from"):

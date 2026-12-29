@@ -236,6 +236,14 @@ The column `track` in the backlog changes what the evidence gate requires:
 It takes a model of a different provider (`provider` in the catalog) than the
 implementation. If the catalog has none, the preflight check halts.
 
+Only a model of the tier `strong` is admitted (`"only_tier": "strong"` in the stage). If the catalog knows only weaker
+models of other providers, the second review does not run; the preflight check, the hold before your
+confirmation and the pull request warn about it. A fixed `model` or `tier` in `phases` does not change this:
+the tier in the catalog counts, and you assign it. If the program reports another model than an admitted one,
+the package halts. The reason: in a study ([arXiv 2610.01471](https://arxiv.org/abs/2610.01471)) a weaker foreign
+reviewer scored no higher than a fresh check by the same model. The study could not separate
+whether the difference comes from the other provider or from the strength of the model.
+
 The second reviewer checks blind (`"independent": true` in the stage): its assignment names neither verdict nor findings of
 the first review, and during the stage the notes of all other steps lie outside the work folder. The
 current journal is outside it as well. In a container the reviewer cannot reach them; without a container an

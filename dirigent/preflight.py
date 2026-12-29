@@ -98,6 +98,9 @@ def verify(machine: "Machine", package: Package | None = None, check_command_exe
         for line in plan:
             if line["type"] not in ("execution", "verdict", "swarm"):
                 continue
+            if line.get("warning"):
+                findings.append(_entry("warning", "second_review", f"{line['stage']}/{line['role']} does not run: {line['warning']}"))
+                continue
             if line["executor"] == "missing":
                 findings.append(_entry("obstacle", "catalog", f"{line['stage']}/{line['role']}: no allowed catalog entry"))
                 continue
