@@ -14,6 +14,11 @@ of an entry stays readable. Fields (format version 1):
 - ``keywords``: list of small words for the selection
 - ``status``: ``proposal``, ``open``, ``confirmed``, ``effective``, ``not_effective``, ``discarded``
 - ``source``: ``retro``, ``finding``, ``catch_up``, ``human``
+- ``detect``: optional list of rules by which the code recognizes that the lesson applies (DI-85):
+  ``path:src/db/**`` (a file of the package) or ``word:time zone`` (in story or criteria). One hit is enough.
+  With rules the keywords no longer count; without rules they decide as before.
+- ``expires``: last day (``YYYY-MM-DD``) the lesson goes into assignments. Confirming it again renews it.
+  Older entries without the field do not expire.
 
 The code selects, computes and writes; a model reads the selection only as
 data in the assignment (frame after DI-10). Only the human can confirm or discard,
@@ -22,13 +27,14 @@ via the command line.
 
 from __future__ import annotations
 
+import datetime as _dt
 import json
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Iterable
 
 from . import legacy
-from .common import DirigentError, now, time_text
+from .common import DirigentError, fits, now, time_text
 
 if TYPE_CHECKING:
     from .project import Project
@@ -42,6 +48,9 @@ IN_ASSIGNMENT = ("confirmed", "effective")
 STANDARD_COUNT = 3
 # Context findings at the same place from which a proposal arises (DI-51)
 CONTEXT_THRESHOLD = 2
+# How long a lesson applies without being confirmed again; ``lessons.valid_days`` in the project file
+VALID_DAYS = 180
+RULES = ("path", "word")
 
 _STOPWORDS = {
     "aber", "alle", "allem", "allen", "aller", "alles", "also", "auch", "auf", "aus", "bei", "beim", "bis", "dann",
@@ -56,6 +65,45 @@ _STOPWORDS = {
     "them", "then", "there", "these", "they", "this", "those", "under", "until", "very", "were", "what", "when",
     "where", "which", "while", "will", "with", "without", "would", "your", "and", "for",
 }
+
+
+def rule_read(rule: Any) -> tuple[str, str]:
+    """``path:src/**`` becomes ("path", "src/**"); anything else is an error."""
+    kind, colon, value = str(rule).partition(":")
+    if kind not in RULES or not colon or not value.strip():
+        raise DirigentError(f"detection rule {rule!r} must be path:PATTERN or word:TEXT")
+    return kind, value.strip()
+
+
+def expiry(project: "Project") -> str:
+    days = (project.settings.get("lessons") or {}).get("valid_days", VALID_DAYS)
+    if isinstance(days, bool) or not isinstance(days, int) or days < 1:
+        raise DirigentError("lessons.valid_days must be a whole number from 1")
+    return (now().date() + _dt.timedelta(days=days)).isoformat()
+
+
+def expired(entry: dict[str, Any]) -> bool:
+    """Past its last day. An unreadable date counts as expired: such a lesson must not steer anything."""
+    if entry.get("expires") is None:
+        return False
+    try:
+        return now().date() > _dt.date.fromisoformat(str(entry["expires"]))
+    except ValueError:
+        return True
+
+
+def detected(entry: dict[str, Any], text: str, files: Iterable[str] = ()) -> bool:
+    """Does a rule of the entry hit the text or a file? Unreadable rules never hit."""
+    for rule in entry.get("detect") or []:
+        try:
+            kind, value = rule_read(rule)
+        except DirigentError:
+            continue
+        if kind == "path" and any(fits(f, value) for f in files):
+            return True
+        if kind == "word" and re.search(rf"(?<!\w){re.escape(value)}(?!\w)", text or "", re.IGNORECASE):
+            return True
+    return False
 
 
 def path(project: "Project") -> Path:
@@ -109,6 +157,15 @@ def _verify(entry: dict[str, Any]) -> None:
         raise DirigentError(f"source must be one of {', '.join(SOURCES)}")
     if not isinstance(entry.get("keywords", []), list):
         raise DirigentError("keywords must be a list")
+    if not isinstance(entry.get("detect") or [], list):
+        raise DirigentError("detect must be a list")
+    for rule in entry.get("detect") or []:
+        rule_read(rule)
+    if entry.get("expires") is not None:
+        try:
+            _dt.date.fromisoformat(str(entry["expires"]))
+        except ValueError as error:
+            raise DirigentError(f"expires must be a date like 2027-06-30, not {entry['expires']!r}") from error
 
 
 def append(project: "Project", entry: dict[str, Any]) -> dict[str, Any]:
@@ -130,46 +187,61 @@ def new_id(project: "Project", kind: str) -> str:
 
 
 def new(project: "Project", applies: str, occasion: str = "", evidence: str = "", keywords_listing: list[str] | None = None,
-        status: str = "confirmed", source: str = "human", kind: str = "lesson", key_id: str | None = None) -> dict[str, Any]:
+        status: str = "confirmed", source: str = "human", kind: str = "lesson", key_id: str | None = None,
+        detect: list[str] | None = None, expires: str | None = None) -> dict[str, Any]:
     if not applies.strip():
         raise DirigentError("A lesson needs the text of what applies from now on")
     return append(project, {
         "id": key_id or new_id(project, kind), "kind": kind, "occasion": occasion, "applies": applies, "evidence": evidence,
         "keywords": keywords_listing or keywords(f"{applies} {occasion}"), "status": status, "source": source,
+        **({"detect": detect} if detect else {}), "expires": expires or expiry(project),
     })
 
 
-def status_set(project: "Project", key_id: str, status: str, evidence: str | None = None) -> dict[str, Any]:
+def status_set(project: "Project", key_id: str, status: str, evidence: str | None = None,
+               detect: list[str] | None = None, expires: str | None = None) -> dict[str, Any]:
     so_far = snapshot(project).get(key_id)
     if so_far is None:
         raise DirigentError(f"{key_id} does not exist in {FILE}")
     entry: dict[str, Any] = {"id": key_id, "status": status}
     if evidence:
         entry["evidence"] = evidence
+    if detect:
+        entry["detect"] = detect
+    if expires or status in IN_ASSIGNMENT:  # confirmed or measured again: applies anew
+        entry["expires"] = expires or expiry(project)
     return append(project, entry)
 
 
 def selection(entries: dict[str, dict[str, Any]], text: str, count: int = STANDARD_COUNT,
-            bonus: dict[str, int] | None = None) -> list[dict[str, Any]]:
+            bonus: dict[str, int] | None = None, files: Iterable[str] = ()) -> list[dict[str, Any]]:
     """The best-matching confirmed or effective entries for a text (pure, without a model).
 
     ``bonus`` comes from the knowledge graph (DI-61): points for lessons connected
-    to the package through a file. They count like keyword hits."""
+    to the package through a file. They count like keyword hits.
+
+    A detection rule (DI-85) decides alone: a hit goes before all keyword hits, no hit leaves the
+    lesson out. Expired entries are never chosen."""
     words = set(keywords(text, at_most=40))
     bonus = bonus or {}
-    if (not words and not bonus) or count <= 0:
+    files = list(files)
+    if count <= 0:
         return []
     rated = []
     for entry in entries.values():
-        if entry.get("status") not in IN_ASSIGNMENT:
+        if entry.get("status") not in IN_ASSIGNMENT or expired(entry):
+            continue
+        rules = bool(entry.get("detect"))
+        if rules and not detected(entry, text, files):
             continue
         own = set(entry.get("keywords") or []) | set(keywords(f"{entry.get('applies', '')} {entry.get('occasion', '')}", 40))
         hits = len(words & own) + int(bonus.get(entry.get("id", ""), 0))
-        if hits:
-            rated.append((hits, entry.get("date", ""), entry))
+        if hits or rules:
+            rated.append((rules, hits, entry.get("date", ""), entry))
+    # first those a rule recognized, then by hits;
     # with the same number of hits the newer entry first
-    rated.sort(key=lambda t: (t[0], t[1]), reverse=True)
-    return [e for _, _, e in rated[:count]]
+    rated.sort(key=lambda t: t[:3], reverse=True)
+    return [e for *_, e in rated[:count]]
 
 
 def assignment_text(entries: list[dict[str, Any]]) -> str:
@@ -217,6 +289,7 @@ def context_proposals(project: "Project", state: dict[str, Any]) -> list[dict[st
             "place": place, "occasion": f"{len(findings)} findings with missing context at {place}: {cases}",
             "applies": f"Before changes to {place} name the assumptions that apply there in the assignment (proposal, please refine)",
             "evidence": evidence_items, "keywords": keywords(f"{place} {cases}"),
+            "detect": [f"path:{place}", f"word:{Path(place).stem}"], "expires": expiry(project),
         })
         new_created.append(entry)
     return new_created

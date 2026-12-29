@@ -226,7 +226,8 @@ class AssignmentMixin:
             try:
                 snapshot = lessons.snapshot(self.project)
                 selection = lessons.selection(snapshot, text, int(settings_lessons.get("count", lessons.STANDARD_COUNT)),
-                                            bonus=self._graph_bonus(package) if snapshot else None)
+                                            bonus=self._graph_bonus(package) if snapshot else None,
+                                            files=self._files_of(package) if snapshot else ())
                 lesson_text = lessons.assignment_text(selection)
                 if selection:
                     self.e("lessons_chosen", package=package.id, lessons=[a["id"] for a in selection])
@@ -261,6 +262,14 @@ class AssignmentMixin:
         if (self.settings.get("lessons") or {}).get("graph") is False:
             return {}
         return knowledge_graph.neighbors(knowledge_graph.build(self, with_words=False), package)
+
+    def _files_of(self, package: Package) -> list[str]:
+        """Tracked files in the area of the package, named in its text or already changed (DI-85)."""
+        text = f"{package.story} {' '.join(package.criteria)}"
+        files = gitops.git(self.project.path, "ls-files", "-z", verify=False).stdout.split("\0")
+        return sorted({f for f in files if f and (
+            (package.area and fits(f, package.area)) or re.search(rf"(?<![\w/.-]){re.escape(f)}(?![\w/-])", text))}
+            | set(self._work_paths(package.id)))
 
     def _knowledge_command(self, package: Package, keywords: list[str]) -> str:
         """Calls the command from ``knowledge.command`` without a shell (DI-52). An error halts nothing."""

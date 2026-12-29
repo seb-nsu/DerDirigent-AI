@@ -115,13 +115,22 @@ of the package.
 
 ```
 dirigent lesson demo                              # state
-dirigent lesson demo --new "Always store date values with a time zone" --keywords date,timezone
-dirigent lesson demo --confirm L-03
+dirigent lesson demo --new "Always store date values with a time zone" --detect "path:src/export/**" --detect "word:time zone"
+dirigent lesson demo --confirm L-03               # also renews an expired lesson
 dirigent lesson demo --discard V-02
 dirigent lesson demo --question "date timezone"   # what an assignment on it would get
 ```
 
 `"lessons": {"count": 3}` limits the number per assignment, `"off": true` switches them off.
+
+**Detection rule.** `--detect path:PATTERN` hits when a file of the package matches (in its `area`, named in story or
+criteria, or already changed), `--detect word:TEXT` when the text occurs in story or criteria. One hit is enough. A lesson with a
+rule is chosen first when it hits and never otherwise; without a rule the keywords decide. Proposals from
+recurring findings get a rule from the place of the findings.
+
+**Expiry date.** A lesson applies for 180 days (`"lessons": {"valid_days": 90}` or `--expires 2027-06-30`), then it no longer goes
+into assignments. `dirigent retro` names the expired ones: `--confirm` renews, `--discard` ends them. Lessons from
+before this version have no date and do not expire until you confirm them again.
 
 ### Knowledge graph
 

@@ -28,6 +28,9 @@ with a new major version or with an automatic migration; format changes are alwa
   work folder, where an agent program could read them.
 - The provider of the implementation is also recognized when the program reports a longer model name than the catalog
   has (`name-20261001`); before, a model of the same provider could then count as another family (DI-84).
+- Lessons have a detection rule and an expiry date (DI-85): `dirigent lesson --detect` and `--expires`, setting
+  `lessons.valid_days`, new optional fields `detect` and `expires` in `lessons.jsonl` (format stays 1). `dirigent retro` names
+  expired lessons.
 
 ## [1.0.0] – 2026-12-03
 
