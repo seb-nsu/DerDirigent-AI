@@ -40,6 +40,8 @@ STAGE_FIELDS = {
     "required",
     # the stage writes the plan of the package; the code checks its form (DI-80)
     "plan",
+    # the checker does not see notes and verdicts of the others (DI-83)
+    "independent",
 }
 # dropped_if_only: patterns; if a package changes only matching paths, the role does not check (DI-47)
 # optional: the role runs only when the project switches it on with "roles": {"<role>": true} (DI-49)
@@ -153,6 +155,8 @@ class Playbook:
                 raise DirigentError(f"stage {raw.get('name')}: planning_from must be one of {', '.join(PLANNING_LEVELS)}")
             if raw.get("plan") and raw.get("type") != "execution":
                 raise DirigentError(f"stage {raw.get('name')}: plan needs the type execution")
+            if raw.get("independent") and raw.get("type") != "verdict":
+                raise DirigentError(f"stage {raw.get('name')}: independent needs the type verdict")
             if raw.get("type") not in STAGE_TYPES:
                 raise DirigentError(f"stage {raw.get('name')}: unknown type {raw.get('type')!r}")
             stages.append(

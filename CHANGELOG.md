@@ -22,6 +22,8 @@ with a new major version or with an automatic migration; format changes are alwa
   signatures between the tasks and with the project.
 - Loop guard (DI-82): the same command with the same error for the third time ends the step and halts the package with
   the reason `loop`. Setting `loop_guard`; new optional field `calls` (fingerprints) in the journal.
+- The second review checks blind (DI-83): stage field `independent`. Until now the notes of the first reviewers lay in the
+  work folder, where an agent program could read them.
 
 ## [1.0.0] – 2026-12-03
 

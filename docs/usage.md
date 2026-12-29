@@ -236,6 +236,11 @@ The column `track` in the backlog changes what the evidence gate requires:
 It takes a model of a different provider (`provider` in the catalog) than the
 implementation. If the catalog has none, the preflight check halts.
 
+The second reviewer checks blind (`"independent": true` in the stage): its assignment names neither verdict nor findings of
+the first review, and during the stage the notes of all other steps lie outside the work folder. The
+current journal is outside it as well. In a container the reviewer cannot reach them; without a container an
+agent program could still open them by their full path.
+
 Further optional specialist roles in the review: `frontend`, `performance`, `operations`, `devops`,
 `database`, `incident`, `data` and `payments`.
 

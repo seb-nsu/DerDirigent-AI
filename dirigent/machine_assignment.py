@@ -110,6 +110,9 @@ class AssignmentMixin:
             parts.append("## Blind draft\nDraft the solution from scratch before you read existing drafts, "
                          "research or plans: open nothing under docs/planning/ except your own file. "
                          "The comparison with what exists comes in the next stage.")
+        if stage.raw.get("independent"):
+            parts.append("## Independent check\nYou judge without the verdicts and findings of the other checkers; the Dirigent "
+                         "withholds them on purpose. Do not look for them.")
         if stage.raw.get("user_path"):
             parts.append("## User path\nCheck the package the way a user uses it: start the program through its "
                          "public surface (command line, page, interface) at the current state and play through every "
@@ -146,7 +149,7 @@ class AssignmentMixin:
             if callers:
                 parts.append("## Callers of the changed files\n" + "\n".join(f"- {a}" for a in callers))
             open_ = [b for b in self.package_state(package.id)["findings"].values() if b["status"] == "open"]
-            if open_ and (stage.gate or stage.name) == "acceptance":
+            if open_ and (stage.gate or stage.name) == "acceptance" and not stage.raw.get("independent"):
                 parts.append("## Open findings of the checkers\n" + frame.wrap(findings_module.listing_text(open_), "findings"))
         result = f"## Result\nWrite your notes into the file {note_rel}."
         if gate:

@@ -10,13 +10,14 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
+import contextlib
 import json
 import re
 import secrets
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from . import backlog as backlog_module
 from . import findings as findings_module
@@ -141,7 +142,38 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
                 raise DirigentError(f"main branch {self.project.main_branch} has no commit")
             gitops.worktree_create(self.project.path, folder, self.branch(package_id), base)
         gitops.local_exclude(folder, f"/{NOTES_DIR}/")
+        self._notes_restore(package_id, folder)
         return folder
+
+    def _notes_store(self, package_id: str) -> Path:
+        return self.project.home_dir / "notes_hidden" / _key_id(package_id)
+
+    def _notes_restore(self, package_id: str, folder: Path) -> None:
+        """Puts hidden notes back; after a crash the next run does it. Newer notes stay."""
+        store = self._notes_store(package_id)
+        if not store.is_dir():
+            return
+        target = folder / NOTES_DIR
+        target.mkdir(parents=True, exist_ok=True)
+        for path in sorted(store.iterdir()):
+            if not (target / path.name).exists():
+                shutil.move(str(path), str(target / path.name))
+        shutil.rmtree(store)
+
+    @contextlib.contextmanager
+    def _notes_hidden(self, package_id: str, folder: Path) -> Iterator[None]:
+        """An independent checker finds no notes of the others in the work folder (DI-83).
+
+        They lie outside of it for the duration of the stage, so an isolated executor cannot reach them."""
+        store, notes = self._notes_store(package_id), folder / NOTES_DIR
+        self._notes_restore(package_id, folder)
+        if notes.is_dir():
+            store.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(notes), str(store))
+        try:
+            yield
+        finally:
+            self._notes_restore(package_id, folder)
 
     def package_base(self, folder: Path) -> str:
         result = gitops.git(folder, "merge-base", self.project.main_branch, "HEAD", verify=False)
@@ -525,6 +557,9 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
         if stage.type_ == "gate":
             return self._gate(run, package, stage, folder)
         if stage.type_ == "verdict":
+            if stage.raw.get("independent"):
+                with self._notes_hidden(package.id, folder):
+                    return self._verdict(run, package, stage, folder)
             return self._verdict(run, package, stage, folder)
         if stage.type_ == "external_effect":
             return self._external_effect(run, package, stage, folder)

@@ -115,7 +115,8 @@
       "roles": [
         "second_reviewer"
       ],
-      "other_family_as": "implementation"
+      "other_family_as": "implementation",
+      "independent": true
     },
     {
       "name": "acceptance",
