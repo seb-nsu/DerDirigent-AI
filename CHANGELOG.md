@@ -8,6 +8,7 @@ with a new major version or with an automatic migration; format changes are alwa
 
 ### Changed
 
+- CI: every action is pinned to a full commit with the version as a comment; a test keeps it that way.
 - CI uses fewer Actions minutes: one run per change, stale runs are cancelled, macOS and Windows
   only on main, weekly and on request.
 - The ground rules of every assignment and the guardrails role name `AGENTS.md` next to
