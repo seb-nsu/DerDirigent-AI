@@ -112,3 +112,13 @@ def test_di88_k1_only_a_tag_with_version_and_dated_section_is_built(repo, capsys
 
 def test_di88_k2_notes_are_the_section_of_the_version(repo, capsys):
     assert _run(repo, capsys, "--notes") == (0, "- first\n")
+
+
+def test_di88_k3_workflow_creates_only_a_draft_and_the_build_may_not_write():
+    text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    build, draft = code.split("\n  draft:\n")
+    assert 'tags: ["v*"]' in build and "write" not in build
+    assert "tools/version_check.py --tag" in build and "merge-base --is-ancestor HEAD origin/main" in build
+    assert draft.count("gh release") == 1 and "--draft --verify-tag" in draft
+    assert "checkout" not in draft and "python" not in draft

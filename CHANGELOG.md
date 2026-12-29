@@ -35,6 +35,7 @@ with a new major version or with an automatic migration; format changes are alwa
   until now a hidden instruction there looked like part of the assignment. `dirigent issues` reports such passages (DI-86).
 - Version check (DI-87): `python tools/version_check.py`. In the CI a pull request fails when a shipped file changed but the
   version did not rise. The version is now 1.1.0.
+- A pushed tag `v1.2.3` starts the build and creates a draft of the release (DI-88); steps in `docs/release.md`.
 
 ## [1.0.0] – 2026-12-03
 
