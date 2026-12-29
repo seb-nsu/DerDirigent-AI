@@ -122,7 +122,8 @@ of a project once (see [`CHANGELOG.md`](CHANGELOG.md)).
 ## State
 
 The core and the backlog items DI-01 to DI-88 are implemented and tested against the mock
-(`python -m pytest`); DI-12 and DI-15 only partly. Ideas from openrig
+(`python -m pytest`); DI-12, DI-15 and DI-17 only partly. For every item
+`docs/backlog.csv` names the tests that prove its status (`evidence`) and what is still missing (`gap`). Ideas from openrig
 (Apache-2.0), founder-skill (MIT) and the security-audit skill (MIT) are rewritten
 in our own words; role perspectives from agency-agents (MIT) are included with their license.
 

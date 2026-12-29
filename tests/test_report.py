@@ -101,3 +101,18 @@ def test_metrics_off_the_journal(machine):
     lines = metrics(m.events())
     implementation = [z for z in lines if z["stage"] == "implementation"][0]
     assert implementation["packages"] == 1 and implementation["first_time"] == 1.0 and implementation["size"] == "small"
+
+
+def test_di27_causes_and_deviation_in_findings_reach_the_daily_report(machine):
+    findings = [{"kind": "deviation" if n else "error", "severity": "minor", "blocked": False, "case": f"case {n}",
+                 "location": "calculator.py:1", "proposal": f"proposal {n}", "cause": "context"} for n in range(3)]
+    findings.append({"kind": "error", "severity": "minor", "blocked": False, "case": "case x", "proposal": "x", "cause": "guessed"})
+    script = script_good()
+    script["steps"]["review.guardrails"] = [{"verdict": "passed", "findings": findings}]
+    m = machine(script)
+    m.run("P-001")
+    kinds = [f["kind"] for f in m.package_state("P-001")["findings"].values()]
+    assert kinds.count("deviation") == 2 and kinds.count("error") == 2
+    text = daily_report(m)
+    assert "context missing: 3, verdict was wrong: 0, without cause: 1" in text  # an unknown cause counts as none
+    assert "mostly the assignments lacked something" in text

@@ -189,3 +189,18 @@ def test_di81_k3_names_are_looked_up_in_the_project_but_not_in_plans(project, pr
     back = [e["text"] for e in m.events() if e["kind"] == "rework"]
     assert len(back) == 1 and all(f"`{n}`" in back[0] for n in ("absent", "--help", "base.pyx"))
     assert [e["tasks"] for e in m.events() if e["kind"] == "plan"] == [2]
+
+
+@pytest.mark.parametrize("verdict", ["similar", "divergent"])
+def test_planning_p4_drafts_blind_and_compares_the_drafts(machine, project_dir, project, verdict):
+    _backlog(project_dir, "P4")
+    script = _script([PLAN])
+    script["steps"]["plan_cross_check.cross_checker"] = [{"verdict": "viable", "reasoning": {"K1": "ok"}}]
+    script["steps"]["blind_draft.designer"] = [{"files": {"docs/planning/P-001-draft.md": "# Draft\n"}}]
+    script["steps"]["draft_comparison.cross_checker"] = [{"verdict": verdict, "reasoning": {"K1": "ok"}}]
+    m = machine(script)
+    m.run("P-001")
+    started = [e["stage"] for e in project.journal.read() if e["kind"] == "step_started"]
+    assert started[:4] == ["research", "plan_cross_check", "blind_draft", "draft_comparison"]
+    assert ("tests" in started) == (verdict == "similar")
+    assert (m.package_state("P-001")["waits"]["reason"] == "verdict_halt") == (verdict == "divergent")

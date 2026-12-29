@@ -36,6 +36,9 @@ with a new major version or with an automatic migration; format changes are alwa
 - Version check (DI-87): `python tools/version_check.py`. In the CI a pull request fails when a shipped file changed but the
   version did not rise. The version is now 1.1.0.
 - A pushed tag `v1.2.3` starts the build and creates a draft of the release (DI-88); steps in `docs/release.md`.
+- `docs/backlog.csv` names per item the tests that prove its status, the real release and what is missing; a test checks
+  that they exist. DI-17 is now `partly`: `budget_total` of the envelope is required but not enforced. New tests for
+  planning level P4 (DI-30) and the causes of findings (DI-27), which had none.
 
 ## [1.0.0] – 2026-12-03
 
