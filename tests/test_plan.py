@@ -1,4 +1,4 @@
-"""DI-80: review focus in the plan; every case gets a test."""
+"""DI-80: review focus in the plan, every case gets a test; DI-81: tasks name what they get and deliver."""
 
 from __future__ import annotations
 
@@ -20,7 +20,17 @@ FOCUS = """## Review focus
 - F4: negative numbers -> correct sum
 - F5: float and int mixed -> float
 """
-PLAN = "# Plan P-001\n\n" + FOCUS
+TASKS = """## Tasks
+
+### Task 1: check the numbers
+- Gets: nothing
+- Delivers: `check(value: object) -> None` in `calculator.py`
+
+### Task 2: sum
+- Gets: `check(value: object) -> None`
+- Delivers: `summe(a, b) -> float`
+"""
+PLAN = "# Plan P-001\n\n" + TASKS + "\n" + FOCUS
 FOCUS_TESTS = "".join(f"\n\ndef test_p001_f{n}_case():\n    assert summe({n}, 1) == {n + 1}\n" for n in range(1, 6))
 
 
@@ -79,7 +89,7 @@ def test_di80_k2_error_case_missing_test_goes_back_to_the_tests(project, project
 
 @pytest.mark.parametrize("text,defect", [
     ("", "missing or empty"),
-    ("# Plan\n\n## Tasks\n- F1: a -> b\n", "section “## Review focus” is missing"),
+    ("# Plan\n\n" + TASKS + "- F1: a -> b\n", "section “## Review focus” is missing"),
     (PLAN.replace("- F5: float and int mixed -> float\n", ""), "4 of 5 cases"),
     (PLAN + "- F6: one more -> x\n", "6 cases"),
     (PLAN.replace("F3:", "F2:"), "without gaps"),
@@ -91,7 +101,7 @@ def test_di80_k3_error_case_incomplete_focus_is_named(text, defect):
 
 
 def test_di80_k3_fewer_needs_a_reason_and_german_headings_count():
-    few = "## Prüffokus\n- F1: leerer Text → TypeError\n"
+    few = TASKS + "## Prüffokus\n- F1: leerer Text → TypeError\n"
     assert plan_module.read(few).defects
     assert plan_module.read(few + "- Weniger:\n").defects
     good = plan_module.read(few + "- Weniger: nur eine Eingabe\n")
@@ -140,3 +150,42 @@ def test_di80_error_case_plan_only_on_writing_stages(tmp_path):
         "name": "mini", "stages": [{"name": "x", "type": "human", "plan": True}]}), encoding="utf-8")
     with pytest.raises(DirigentError, match="plan needs"):
         Playbook.load(folder)
+
+
+# DI-81 ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("old,new,defect", [
+    ("- Gets: nothing\n", "", "task 1: line “- Gets:” is missing"),
+    ("- Delivers: `summe(a, b) -> float`\n", "- Delivers: the sum\n", "task 2: Delivers names nothing exact"),
+    ("- Delivers: `summe(a, b) -> float`\n", "- Delivers: nothing\n", "task 2: Delivers names nothing exact"),
+    ("- Gets: nothing", "- Gets: `summe(a, b) -> float`", "task 1 gets `summe`, but only task 2 delivers it"),
+    ("- Gets: `check(value: object) -> None`", "- Gets: `check(value: str) -> None`", "is delivered"),
+    ("- Gets: `check(value: object) -> None`", "- Gets: `verify()`", "task 2 gets `verify`, but no earlier task"),
+    ("### Task 2", "### Task 3", "without gaps"),
+    (TASKS, "", "no task"),
+])
+def test_di81_k2_error_case_handover_is_named(old, new, defect):
+    assert old in PLAN
+    assert defect in "; ".join(plan_module.read(PLAN.replace(old, new, 1)).defects)
+
+
+def test_di81_k1_german_words_wrapped_lines_and_existing_names():
+    text = ("### Aufgabe 1: Lesen\n- **Bekommt:** `Reader.rows(path)`,\n  `src/base.py`\n"
+            "- **Liefert:** `read()`\n\n" + FOCUS)
+    asked = []
+    plan = plan_module.read(text, lambda name: asked.append(name) or True)
+    assert plan.defects == [] and asked == ["Reader.rows", "src/base.py"]
+    assert plan.tasks[0].delivers == ["read()"]
+
+
+def test_di81_k3_names_are_looked_up_in_the_project_but_not_in_plans(project, project_dir, machine):
+    (project_dir / "base.py").write_text("def present():\n    pass\n", encoding="utf-8")
+    _backlog(project_dir)
+    good = PLAN.replace("- Gets: nothing", "- Gets: `present()`, `base.py`")
+    bad = PLAN.replace("- Gets: nothing", "- Gets: `absent()`, `--help`, `base.pyx`")
+    m = machine(_script([bad, good]))
+    m.run("P-001")
+    back = [e["text"] for e in m.events() if e["kind"] == "rework"]
+    assert len(back) == 1 and all(f"`{n}`" in back[0] for n in ("absent", "--help", "base.pyx"))
+    assert [e["tasks"] for e in m.events() if e["kind"] == "plan"] == [2]

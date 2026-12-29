@@ -380,6 +380,18 @@ evidence gate looks for a test per case that names package and case, for example
 (evidence `review_focus`); if one is missing, the package goes back to the tests. The code checks that
 the test exists, not whether it is a good one; that stays with the review.
 
+Every task of the plan names what it gets and what it delivers, with exact names in backticks:
+
+```
+### Task 2: import
+- Gets: `read_rows(path: Path) -> list[Row]`
+- Delivers: `import_file(path: Path) -> int`
+```
+
+(`### Aufgabe`, `Bekommt` and `Liefert` work too.) The code compares them: a name a task gets must come from an
+earlier task, with the same signature, or already exist in the project. For existing names it only looks for the
+word in the tracked files.
+
 ### Acceptance along the user path
 
 A stage with `"user_path": true` may run commands to use the result

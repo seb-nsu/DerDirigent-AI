@@ -34,6 +34,7 @@ The notes are also in the head of the respective modules.
 - Ideas taken over, text and code rewritten:
   - review focus in the plan: the five cases no task tests, each with a test
     (`dirigent/plan.py`, from `skills/writing-plans/SKILL.md`)
+  - every task names what it gets and delivers (same source)
 
 ## founder-skill
 

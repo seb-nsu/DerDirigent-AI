@@ -597,11 +597,21 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
         later step cannot shrink the review focus by editing the file."""
         head = gitops.commit_of(folder) or ""
         file = plan_module.path(package.id)
-        plan = plan_module.read(gitops.file_in_snapshot(folder, head, file))
+
+        def exists(name: str) -> bool:
+            """Is the name a file of the project or a word in its code? Plans do not count."""
+            if gitops.git(folder, "ls-files", "--error-unmatch", "--", f":(literal){name}", verify=False).returncode == 0:
+                return True
+            word = re.split(r"[.:]+", name.strip("."))[-1]
+            return bool(word) and gitops.git(folder, "grep", "-q", "-w", "-F", "-e", word, "--", ".",
+                                             ":(exclude)docs/planning/**", verify=False).returncode == 0
+
+        plan = plan_module.read(gitops.file_in_snapshot(folder, head, file), exists)
         if plan.defects:
             return self._rework(package, "plan", f"The plan {file} is not complete:\n- " + "\n- ".join(plan.defects),
                                 stage.name)
-        self.e("plan", package=package.id, stage=stage.name, file=file, commit=head, focus=len(plan.focus))
+        self.e("plan", package=package.id, stage=stage.name, file=file, commit=head, focus=len(plan.focus),
+               tasks=len(plan.tasks))
         return "next"
 
     def _work_paths(self, package_id: str) -> list[str]:
