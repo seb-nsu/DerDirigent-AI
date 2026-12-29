@@ -20,6 +20,8 @@ with a new major version or with an automatic migration; format changes are alwa
   task tests. The code checks the form of the plan, and the evidence gate requires a test for every case.
 - Every task of a plan names what it gets and what it delivers with exact names (DI-81); the code compares the names and
   signatures between the tasks and with the project.
+- Loop guard (DI-82): the same command with the same error for the third time ends the step and halts the package with
+  the reason `loop`. Setting `loop_guard`; new optional field `calls` (fingerprints) in the journal.
 
 ## [1.0.0] – 2026-12-03
 

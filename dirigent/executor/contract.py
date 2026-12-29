@@ -12,15 +12,16 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from ..common import json_read, json_write, process_alive
 
 CAPABILITIES = ("write", "resume", "halt", "cost_signal", "model_signal", "command_log")
-STATUS = ("ok", "error", "limited", "waits", "aborted", "usage_limit")
+STATUS = ("ok", "error", "limited", "waits", "aborted", "usage_limit", "loop")
 
 # Environment variables every program needs to start. Keys do not
 # belong here; the catalog entry names them.
@@ -62,6 +63,9 @@ class Assignment:
     net: bool = False
     mcp_config: Path | None = None
     mcp_server: list[str] = field(default_factory=list)
+    # Loop guard (DI-82): limit (0: off) and fingerprints of this role's earlier calls.
+    loop_limit: int = 0
+    loop_earlier: list[Any] = field(default_factory=list)
 
     @property
     def writing(self) -> bool:
@@ -82,6 +86,7 @@ class Result:
     reason: str = ""
     session: str | None = None
     duration: float = 0.0
+    calls: list[Any] | None = None  # fingerprints of the calls for the loop guard (DI-82)
     until: str | None = None  # with status usage_limit: reported reset, None if unknown
 
     def note_text(self) -> str:
@@ -209,9 +214,11 @@ def process_execute(
     book: ProcessBook | None = None,
     specs: dict[str, Any] | None = None,
     input_: str | None = None,
+    watch: Callable[[str], bool] | None = None,
 ) -> Run:
     """Starts a program without a shell, records it in the process book and ends
-    it safely after success, error or timeout (DI-14)."""
+    it safely after success, error or timeout (DI-14). ``watch`` sees every line of the
+    output while the program runs; if it returns True, the program is ended (DI-82)."""
     program = shutil.which(command[0], path=environment.get("PATH")) or command[0]
     begin = time.monotonic()
     options: dict[str, Any] = {}
@@ -238,7 +245,10 @@ def process_execute(
         book.enter(process.pid, {"command": command[0], "workdir": str(folder), **(specs or {})})
     aborted = None
     try:
-        output, error = process.communicate(input_, timeout=timeout)
+        if watch is None:
+            output, error = process.communicate(input_, timeout=timeout)
+        else:
+            output, error, aborted = _watched(process, input_, timeout, watch)
     except subprocess.TimeoutExpired:
         aborted = "timeout"
         halt(process.pid, wait=5)
@@ -251,6 +261,54 @@ def process_execute(
     if aborted is None and process.returncode is not None and process.returncode < 0:
         aborted = "halted"
     return Run(process.returncode, output or "", error or "", aborted, time.monotonic() - begin)
+
+
+def _watched(process: subprocess.Popen, input_: str | None, timeout: int,
+             watch: Callable[[str], bool]) -> tuple[str, str, str | None]:
+    """Like ``communicate``, but every output line goes to ``watch`` right away."""
+    output: list[str] = []
+    error: list[str] = []
+    hit = threading.Event()
+
+    def read_output() -> None:
+        for line in process.stdout:  # type: ignore[union-attr]
+            output.append(line)
+            if not hit.is_set() and watch(line):
+                hit.set()
+
+    def write_input() -> None:
+        try:
+            process.stdin.write(input_)  # type: ignore[union-attr, arg-type]
+            process.stdin.close()  # type: ignore[union-attr]
+        except (OSError, ValueError):
+            pass  # the program ended without reading everything
+
+    threads = [threading.Thread(target=read_output, daemon=True),
+               threading.Thread(target=lambda: error.extend(process.stderr), daemon=True)]  # type: ignore[arg-type]
+    if input_ is not None:
+        threads.append(threading.Thread(target=write_input, daemon=True))
+    for thread in threads:
+        thread.start()
+    aborted = None
+    end = time.monotonic() + timeout
+    # As with communicate, the step lasts until the output is closed.
+    while threads[0].is_alive() or process.poll() is None:
+        if hit.is_set():
+            aborted = "loop"
+        elif time.monotonic() >= end:
+            aborted = "timeout"
+        if aborted:
+            halt(process.pid, wait=5)
+            break
+        threads[0].join(0.1)
+        if not threads[0].is_alive():
+            hit.wait(0.05)  # do not spin while the process is still ending
+    for thread in threads:
+        thread.join(5)
+    if hit.is_set():
+        aborted = "loop"
+    process.poll()
+    return "".join(output), "".join(error), aborted
 
 
 def cost_from_quantities(quantities: dict[str, int] | None, prices: dict[str, Any] | None) -> dict[str, Any] | None:

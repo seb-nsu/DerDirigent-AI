@@ -65,6 +65,7 @@ keys. For the check command and the gates it is always read from the main branch
 | `retro_after_packages` | number | 5 | retro after this many accepted packages |
 | `metrics_minimum_count` | number | 10 | minimum number of runs before metrics are rated |
 | `loop_brake_factor` | number | 5 | halt when a stage costs this much more than usual |
+| `loop_guard` | object | `{"count": 3}` | halt when the same command fails this often with the same error; `"off": true` switches it off |
 | `secrets_exceptions` | list | `[]` | path patterns the secret search skips |
 | `red_before_green` | yes/no | `true` | new tests must be red without the implementation (evidence gate) |
 | `variants` | object | – | best-of-N (DI-76): `count` (2 to 5), `from_risk` (default `high`), `stage` (default `implementation`) |

@@ -22,6 +22,7 @@ from . import backlog as backlog_module
 from . import findings as findings_module
 from . import variants as variants_module
 from . import isolation, notification, gitops, envelope, net_guard, usage_limit, redact, swarm, handoff, guard, tracks
+from . import loopguard
 from . import plan as plan_module
 from .playbook import Playbook, Stage
 from .executor import Directory
@@ -702,6 +703,11 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
                                  "check the change, then dirigent approve")
             self.e("state", package=package.id, state="done", commit=head)
             return "next"
+        if any(b["evidence_kind"] == "check_command" and b.get("result") == "failed" for b in result.evidence_items):
+            limit = loopguard.count(self.settings)
+            if limit and loopguard.reached(self._calls(package.id, stage.name), limit):
+                command = next(str(b.get("command")) for b in result.evidence_items if b["evidence_kind"] == "check_command")
+                return self._loop_halt(package.id, loopguard.report(command, result.output, limit))
         text = "; ".join(result.reasons)
         if result.output:
             text += "\n\nOutput of the check command (end):\n" + result.output[-6000:]
@@ -713,6 +719,26 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
             and "tests_missing" in gate["way_back"] else "failed"
         return self._rework(package, stage.name, text, gate["way_back"].get(verdict, "implementation"))
 
+
+    def _calls(self, package_id: str, stage: str, role: str | None = None) -> list[Any]:
+        """Fingerprints of the calls at a stage since your last approval (DI-82)."""
+        calls: list[Any] = []
+        for e in self.events():
+            if e.get("package") != package_id:
+                continue
+            if e["kind"] == "approval" and e.get("reason") != "usage_limit":
+                calls = []
+            elif e.get("stage") != stage:
+                continue
+            elif e["kind"] == "step_finished" and role in (None, e.get("role")):
+                calls += e.get("calls") or []
+            elif e["kind"] == "evidence" and e.get("call"):
+                calls.append(e["call"])
+        return calls
+
+    def _loop_halt(self, package_id: str, text: str) -> RunResult:
+        return self.halt(package_id, "loop", text, "read the error, change criterion, tests or assignment, then "
+                                                   "dirigent approve (the count starts again)")
 
     def _tests_snapshot(self, package: Package, evidence_kind: str) -> tuple[str | None, list[str], dict[str, bool]]:
         """Commit and files of the last stage tests, plus earlier results of an evidence item per commit."""
@@ -801,13 +827,17 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
             return self.halt(package.id, "discarded", verdict.text())
         commit = gitops.commit_all(folder, f"{package.id} {stage.name}") if changed else None
         self.e("step_finished", step=step, run=run, package=package.id, stage=stage.name, role=stage.type_,
-               status=res.status, reason=res.reason, cost=res.cost, commit=commit, paths=verdict.changed)
+               status=res.status, reason=res.reason, cost=res.cost, commit=commit, paths=verdict.changed,
+               calls=[loopguard.pair(" ".join(command or []), None if res.status == "ok" else res.text)])
         if stage.type_ == "tool" and res.status == "ok":
             self.e("tool", package=package.id, name=stage.name, state="executed")
         if res.status == "ok":
             return "next"
         target = stage.raw.get("way_back")
         if target and res.status == "error" and res.reason.startswith("exit code"):
+            limit = loopguard.count(self.settings)
+            if limit and loopguard.reached(self._calls(package.id, stage.name), limit):
+                return self._loop_halt(package.id, loopguard.report(" ".join(command or []), res.text, limit))
             # A script as verdict: an exit code other than 0 means “failed”, the output is the reasoning.
             return self._rework(package, stage.name, f"{res.reason}\n{res.text[-3000:]}", str(target))
         return self.halt(package.id, "executor", f"{stage.name}: {res.reason}")
@@ -1017,6 +1047,7 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
             files=self._files_for_model(folder) if not stage.writing else {},
             commands_allowed=bool(stage.raw.get("user_path")) and not stage.writing,
             isolation=self._isolation(),
+            loop_limit=loopguard.count(self.settings), loop_earlier=self._calls(package.id, stage.name, key_id or role),
             **self._net_specs(role, folder),
         )
         base = gitops.commit_of(folder) or ""
@@ -1074,6 +1105,8 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
                 "cost": res.cost, "quantities": res.quantities, "reported": res.reported, "duration": round(res.duration, 2),
                 "commands_count": None if res.commands is None else len(res.commands), "entry": entry.name,
                 "session": res.session}
+        if res.calls:
+            end["calls"] = res.calls[-loopguard.AT_MOST_PAIRS:]
         self._net_rejections(package.id, step)
         if stop_active(self.project.name):
             self.e("step_finished", **end, status="aborted", reason="emergency stop")
@@ -1148,6 +1181,10 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
 
         if res.status != "ok":
             gitops.reset(folder, base)
+            if res.status == "loop":
+                # No new attempt: the same would happen again (DI-82).
+                self.e("step_finished", **end, status="loop", reason=res.reason)
+                return Outcome("loop", halt=self._loop_halt(package.id, f"{stage.name}/{role}: {res.reason}"), result=res)
             self._error_series += 1
             self.e("step_finished", **end, status=res.status, reason=res.reason)
             return Outcome(res.status, result=res)

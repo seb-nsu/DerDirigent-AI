@@ -36,6 +36,14 @@ The notes are also in the head of the respective modules.
     (`dirigent/plan.py`, from `skills/writing-plans/SKILL.md`)
   - every task names what it gets and delivers (same source)
 
+## TokenEconomizer
+
+- Source: https://github.com/microsoft/TokenEconomizer, state `7cdeb264383e9600445b1d86a6d5a4304a540ead`
+- Licence: MIT, Copyright (c) 2026 Microsoft
+- Idea taken over: recognize a loop by the repeated failure from the output of the agent program
+  (`dirigent/loopguard.py`, from `tokeneconomizer/loopguard`). The code is our own; the rule is a fixed count
+  without a judging model.
+
 ## founder-skill
 
 - Source: https://github.com/Jakeschincariol/founder-skill

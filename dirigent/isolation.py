@@ -40,7 +40,7 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .executor.contract import Run, ProcessBook, process_execute
 from .common import home
@@ -180,14 +180,15 @@ def execute(
     specs: dict[str, Any] | None = None,
     input_: str | None = None,
     net: str | None = None,
+    watch: Callable[[str], bool] | None = None,
 ) -> Run:
     """Like ``process_execute``, but in the container when the value asks for it."""
     if not active(spec):
-        return process_execute(command, folder, environment, timeout, book, specs, input_)
+        return process_execute(command, folder, environment, timeout, book, specs, input_, watch)
     name = f"dirigent-{uuid.uuid4().hex[:12]}"
     docker, client = command_build(spec, command, folder, environment, name, net)
     run = process_execute(docker, folder, client, timeout, book,
-                              {**(specs or {}), "container": name}, input_)
+                              {**(specs or {}), "container": name}, input_, watch)
     if run.aborted or run.code is None:
         remove(name, client)
     return run

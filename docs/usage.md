@@ -467,6 +467,15 @@ has quota left, the package waits with the reason `usage_limit` and continues by
 reset with the next `dirigent run` or nightly run.
 `dirigent approve demo P-001 --decision lift` lifts the remembered limits.
 
+**Loop guard.** If the same command fails with the same error for the third time, the package halts with the
+reason `loop` and names command and error. “The same” means: the whole output matches, apart from durations,
+times, addresses and temporary folders; another value in an assertion is another error. If the command
+succeeds in between, or you approve, the count starts again. With `claude-code`, `codex` and `opencode` the Dirigent
+reads along and ends the program right away; it counts per role across attempts and rounds. The evidence gate counts the
+same way: a check command that is red three times with the same output halts before a further round. After your
+approval the next round counts as usual, so the escalation to a higher tier still applies.
+`"loop_guard": {"count": 4}` changes the number (at least 2), `{"off": true}` switches it off.
+
 **Notification.** In `$DIRIGENT_HOME/notification.json` (not in the project):
 
 ```json

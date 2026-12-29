@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import gitops, redact
+from . import gitops, loopguard, redact
 from .executor.contract import process_execute, environment_build
 from .common import DirigentError, hash_text, fits, text_write
 from . import isolation as isolation_mod
@@ -150,6 +150,7 @@ def evidence_gate(
         evidence["file"] = str(evidence_path.relative_to(project.path)).replace("\\", "/")
         evidence["output_hash"] = hash_text(output)
         evidence["marked"] = bool(result.marked)
+        evidence["call"] = loopguard.pair(" ".join(command), None if green else output)
         result.evidence_items.append(evidence)
         if not green:
             result.verdict = "failed"
