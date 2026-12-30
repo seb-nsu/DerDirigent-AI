@@ -4,4 +4,4 @@ The core knows only five concepts: flow, package, executor, gate and evidence.
 Everything domain-specific lives in exchangeable playbooks.
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"

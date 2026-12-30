@@ -30,7 +30,7 @@ from typing import Any
 from . import board as board_module
 from . import notification, report
 from .common import DirigentError, home, now, json_write, lock, text_write, time_text
-from .envelope import load as envelope_load
+from .envelope import budget_verify, load as envelope_load
 from .machine import Machine, Options
 from .project import Project, directory as project_directory
 from .stop import stop_active
@@ -40,15 +40,6 @@ OLD_MARK = "# dirigent-nacht"  # written before version 1.0
 TASK = "Dirigent-Night"
 OLD_TASK = "Dirigent-Nacht"
 END = ("no_package", "stopped", "obstacle", "limited")
-
-
-def _today_printed(machine: Machine) -> float:
-    begin = time_text(now().replace(hour=0, minute=0, second=0))
-    total = 0.0
-    for e in machine.events():
-        if e["kind"] == "step_finished" and e["time"] >= begin:
-            total += float((e.get("cost") or {}).get("amount") or 0)
-    return total
 
 
 def project_night(project: Project, directory=None, packages: int | None = None, runner=None) -> dict[str, Any]:
@@ -63,7 +54,7 @@ def project_night(project: Project, directory=None, packages: int | None = None,
     if plan.get("off"):
         line["result"] = "off"
         return line
-    envelope, _, error = envelope_load(project.name)
+    envelope, envelope_hash, error = envelope_load(project.name)
     if envelope is None or error:
         line["result"] = "no envelope"
         line["messages"].append("Without a valid approval envelope no unattended run starts: "
@@ -88,16 +79,17 @@ def project_night(project: Project, directory=None, packages: int | None = None,
             line["messages"].append(f"read back: {error}")
 
     limit = int(packages or plan.get("packages") or 3)
-    end = begin + timedelta(minutes=float(envelope.get("max_duration_minutes") or 60))
-    daily_budget = envelope.get("budget_day")
+    end = begin + timedelta(minutes=float(envelope["max_duration_minutes"]))
+    machine.unattended_until = end
     seen: list[str] = []
     line["result"] = "done"
     while len(line["runs"]) < limit:
         if now() >= end:
             line["messages"].append("maximum duration of the envelope reached; no further package started")
             break
-        if daily_budget is not None and _today_printed(machine) >= float(daily_budget):
-            line["messages"].append(f"daily budget of the envelope ({daily_budget}) reached; no further package started")
+        reason = budget_verify(envelope, envelope_hash, machine.budget())
+        if reason:
+            line["messages"].append(f"{reason}; no further package started")
             break
         result = machine.run()
         line["runs"].append({"package": result.package, "result": result.result, "reason": result.text})

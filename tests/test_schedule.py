@@ -73,6 +73,103 @@ def test_daily_budget_the_envelope(project):
     assert not lines[0]["runs"] and "daily budget" in lines[0]["messages"][0]
 
 
+def _spent(project):
+    return round(sum(e["cost"]["amount"] for e in project.journal.read() if e["kind"] == "step_finished"), 6)
+
+
+def _steps(project):
+    return sum(e["kind"] == "step_started" for e in project.journal.read())
+
+
+def test_total_budget_ends_the_run_between_two_steps(project):
+    # Every step costs 0.01; without the limit P-001 needs more than two steps.
+    _envelope(budget_total=0.02)
+    line = schedule.night_run(["demo"], directory=_directory())[0]
+    waits = Project.load("demo").state()["packages"]["P-001"]["waits"]
+    assert waits["reason"] == "budget" and "total budget of the envelope (0.02) reached" in waits["text"], line
+    assert _steps(project) == 2 and _spent(project) == 0.02
+
+
+def test_daily_budget_ends_the_run_between_two_steps(project):
+    _envelope(budget_day=0.02)
+    schedule.night_run(["demo"], directory=_directory())
+    waits = Project.load("demo").state()["packages"]["P-001"]["waits"]
+    assert "daily budget of the envelope (0.02) reached" in waits["text"] and _steps(project) == 2
+
+
+def test_total_budget_counts_over_several_nights(project):
+    from datetime import timedelta
+    from dirigent.common import now, set_clock
+    begin = now()
+    _envelope(budget_total=0.02)
+    set_clock(begin)
+    try:
+        schedule.night_run(["demo"], directory=_directory())
+        set_clock(begin + timedelta(days=2))
+        line = schedule.night_run(["demo"], directory=_directory())[0]
+        assert not line["runs"] and "total budget" in line["messages"][0], line
+        # A changed envelope is a new approval: the total counts from zero again.
+        before = _steps(project)
+        _envelope(budget_total=0.03)
+        line = schedule.night_run(["demo"], directory=_directory())[0]
+        assert line["runs"] and _steps(project) == before + 3, line
+    finally:
+        set_clock(None)
+
+
+def test_total_budget_ignores_attended_runs(project, machine):
+    machine().run("P-001")
+    assert _spent(project) > 0.02
+    before = _steps(project)
+    _envelope(budget_total=0.02)
+    line = schedule.night_run(["demo"], directory=_directory())[0]
+    assert line["runs"] and _steps(project) == before + 2, line
+
+
+def test_step_without_known_cost_ends_unattended_work(project):
+    _envelope()
+    script = script_good()
+    script["steps"]["tests.test_author"][0]["cost"] = None
+    for listing in script["steps"].values():
+        for action in listing:
+            action.setdefault("commands", ["python -m pytest -q"])
+    schedule.night_run(["demo"], directory=Directory({"mock": Mock(script)}))
+    line = schedule.night_run(["demo"], directory=_directory())[0]
+    assert not line["runs"] and "not checkable" in line["messages"][0], line
+
+
+def test_maximum_duration_ends_the_run_between_two_steps(project, monkeypatch):
+    from datetime import timedelta
+    from dirigent.common import now, set_clock
+    begin = now()
+    _envelope(max_duration_minutes=30)
+    original = Mock.execute
+
+    def slow(self, *arguments):
+        result = original(self, *arguments)
+        set_clock(now() + timedelta(minutes=20))
+        return result
+
+    monkeypatch.setattr(Mock, "execute", slow)
+    set_clock(begin)
+    try:
+        schedule.night_run(["demo"], directory=_directory())
+        waits = Project.load("demo").state()["packages"]["P-001"]["waits"]
+        assert "maximum duration of the envelope (30 minutes)" in waits["text"] and _steps(project) == 2
+    finally:
+        set_clock(None)
+
+
+def test_limits_must_be_numbers(project):
+    for name, value in (("budget_total", None), ("budget_total", "10"), ("budget_day", -1),
+                        ("budget_total", float("nan")), ("max_duration_minutes", None), ("budget_total", True)):
+        _envelope(**{name: value})
+        line = schedule.night_run(["demo"], directory=_directory())[0]
+        assert line["result"] == "no envelope" and name in line["messages"][0], (name, value, line)
+    _envelope(budget_day=None)
+    assert schedule.night_run(["demo"], directory=_directory())[0]["runs"]
+
+
 def test_second_night_run_concurrent_becomes_refused(project):
     from dirigent.common import lock
     with lock(home() / "night_run.lock"):

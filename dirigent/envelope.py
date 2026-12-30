@@ -16,6 +16,11 @@ Example::
 ``isolation`` is required (DI-37): executor and check command then run in
 a container (see ``isolation.py``). ``{"kind": "none", "reasoning": …}``
 allows a run without a container, but only with a reason.
+
+``budget_total`` covers all unattended runs under this envelope (same hash), ``budget_day``
+all steps of the project on one day, ``max_duration_minutes`` one unattended run or one
+night. All three are checked before every step; a step that already works may finish.
+Every change of the file is a new approval, so the total then counts from zero.
 """
 
 from __future__ import annotations
@@ -25,7 +30,8 @@ from pathlib import Path
 from typing import Any
 
 from . import isolation
-from .common import hash_file, home, json_read, fits
+from .budget import Budget
+from .common import hash_file, home, json_read, fits, now, time_text
 
 VERBS = re.compile(r"\b(push|install|publish|deploy|release|upload|npm\s+i\b|pip\s+install)\b", re.IGNORECASE)
 REQUIRED = ("stages", "paths", "net_targets", "repositories", "environment", "budget_total", "budget_day",
@@ -44,10 +50,57 @@ def load(project_name: str) -> tuple[dict[str, Any] | None, str | None, list[str
     absent = [f for f in REQUIRED if f not in data]
     if absent:
         return None, None, [f"envelope incomplete: {', '.join(absent)}"]
-    error = isolation.spec_verify(data["isolation"])
+    error = isolation.spec_verify(data["isolation"]) + limits_verify(data)
     if error:
         return None, None, error
     return data, hash_file(file), []
+
+
+def limits_verify(data: dict[str, Any]) -> list[str]:
+    """Limits must be numbers. A typing error must never turn a limit off."""
+    errors = []
+    for name in ("budget_total", "budget_day", "max_duration_minutes"):
+        value = data[name]
+        if value is None and name == "budget_day":
+            continue  # no daily limit, the total still applies
+        number = isinstance(value, (int, float)) and not isinstance(value, bool)
+        if not number or not 0 <= value < float("inf"):
+            errors.append(f"envelope: {name} must be a number from 0 up, not {value!r}")
+    return errors
+
+
+def budget_rest(envelope: dict[str, Any], envelope_hash: str | None, budget: Budget) -> tuple[float, str]:
+    """What the envelope still allows, and the text of the tighter limit.
+
+    Unknown cost or a different unit makes the limit uncheckable and counts as used up,
+    as with the budget per run (DI-07)."""
+    runs = {e["run"] for e in budget.events
+            if e["kind"] == "run_started" and e.get("unattended") and e.get("envelope_hash") == envelope_hash}
+    midnight = time_text(now().replace(hour=0, minute=0, second=0, microsecond=0))
+    limits = [("total budget", envelope["budget_total"], budget.snapshot(runs=runs))]
+    if envelope["budget_day"] is not None:
+        limits.append(("daily budget", envelope["budget_day"], budget.snapshot(since=midnight)))
+    reserved = sum(float(r["amount"]) for r in budget.reservations().values())
+    rests = []
+    for name, limit, spent in limits:
+        if not spent.checkable:
+            why = f"{spent.unknown} step(s) without known cost" if spent.unknown else "cost in a different unit"
+            return 0.0, f"{name} of the envelope not checkable: {why}"
+        rests.append((float(limit) - spent.total - reserved, f"{name} of the envelope ({limit})"))
+    return min(rests)
+
+
+def budget_verify(envelope: dict[str, Any], envelope_hash: str | None, budget: Budget,
+                  projection: float | None = None) -> str:
+    """Empty when the next step may start, otherwise the reason."""
+    rest, text = budget_rest(envelope, envelope_hash, budget)
+    if "not checkable" in text:
+        return text
+    if rest <= 0:
+        return f"{text} reached"
+    if projection is not None and projection > rest:
+        return f"estimate {projection:.2f} does not fit into the remaining {rest:.2f}: {text}"
+    return ""
 
 
 def current_hash(project_name: str) -> str | None:
