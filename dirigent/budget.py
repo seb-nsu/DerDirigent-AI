@@ -56,7 +56,7 @@ class Budget:
 
     # Snapshot ----------------------------------------------------------------
 
-    def _finished(self, run: str | None = None) -> list[dict[str, Any]]:
+    def _finished(self, run: str | None = None, runs: set[str] | None = None) -> list[dict[str, Any]]:
         seen: set[str] = set()
         listing = []
         for e in self.events:
@@ -64,13 +64,15 @@ class Budget:
                 continue
             if run is not None and e.get("run") != run:
                 continue
+            if runs is not None and e.get("run") not in runs:
+                continue
             seen.add(e["step"])
             listing.append(e)
         return listing
 
-    def snapshot(self, run: str | None = None, since: str | None = None) -> Snapshot:
+    def snapshot(self, run: str | None = None, since: str | None = None, runs: set[str] | None = None) -> Snapshot:
         snapshot = Snapshot(unit=self.unit)
-        for e in self._finished(run):
+        for e in self._finished(run, runs):
             if since and e["time"] < since:
                 continue
             if e.get("free_of_cost"):

@@ -8,6 +8,11 @@ with a new major version or with an automatic migration; format changes are alwa
 
 ### Changed
 
+- The total budget of an approval envelope is enforced (DI-17): `budget_total` covers all unattended runs under the same
+  envelope. Total budget, daily budget and maximum duration are now checked before every step instead of only between two
+  packages. Steps without known cost stop unattended work. An envelope whose limits are not numbers from 0 up is
+  refused; only `budget_day` may be `null`. **Check your envelopes:** a small `budget_total` that had no effect until now
+  stops the night run.
 - The executor image uses Node 24 (long-term support until April 2028) instead of Node 22. Rebuild the image to use it.
 - CI: every action is pinned to a full commit with the version as a comment; a test keeps it that way.
 - CI uses fewer Actions minutes: one run per change, stale runs are cancelled, macOS and Windows

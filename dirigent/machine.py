@@ -16,6 +16,7 @@ import re
 import secrets
 import shutil
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
@@ -83,6 +84,8 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
         self._envelope: dict[str, Any] | None = None
         self._net_line: int | None = None
         self._envelope_hash: str | None = None
+        self.unattended_until: datetime | None = None  # set by the night run for all its packages
+        self._run_until: datetime | None = None
         self._error_series = 0
 
     # --- Helpers ------------------------------------------------------------
@@ -387,6 +390,8 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
             self._envelope, self._envelope_hash, error = envelope.load(self.project.name)
             if self._envelope is None:
                 return RunResult("obstacle", "; ".join(error), package.id)
+            self._run_until = self.unattended_until or now() + timedelta(
+                minutes=float(self._envelope["max_duration_minutes"]))
             guard = (self._envelope.get("isolation") or {}).get("net_guard")
             if guard:
                 # Only rejections from now on belong to this run (DI-41).
@@ -522,6 +527,17 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
         if self.options.unattended and envelope.current_hash(self.project.name) != self._envelope_hash:
             raise Halt(self.halt(package.id, "envelope", "approval envelope missing or changed during the run",
                                  kind="stopped"))
+
+    def _envelope_time(self) -> str:
+        if not self.options.unattended or self._envelope is None or self._run_until is None or now() < self._run_until:
+            return ""
+        return f"maximum duration of the envelope ({self._envelope['max_duration_minutes']} minutes) reached"
+
+    def _envelope_limits(self, projection: float | None) -> str:
+        """DI-17: total budget, daily budget and maximum duration, checked before every step."""
+        if not self.options.unattended or self._envelope is None:
+            return ""
+        return self._envelope_time() or envelope.budget_verify(self._envelope, self._envelope_hash, self.budget(), projection)
 
     def _token_limit(self, run: str, package: Package) -> str:
         """DI-74: limits for tokens per run and per package, in addition to money. Input and
@@ -885,6 +901,9 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
         exe = (Tool if stage.type_ == "tool" else Script)(command)
         step = f"{run}:{package.id}:{stage.name}"
         self._stop_verify(package)
+        late = self._envelope_time()
+        if late:
+            return self.halt(package.id, "budget", late, "check the envelope, then dirigent approve")
         self.e("step_started", step=step, run=run, package=package.id, stage=stage.name, role=stage.type_,
                executor=exe.name, external_effect=stage.type_ == "tool")
         assignment = Assignment(step=step, project=self.project.name, package=package.id, stage=stage.name, role=stage.type_,
@@ -1112,6 +1131,10 @@ class Machine(AssignmentMixin, VerdictMixin, HoldMixin):
         may, reason = b.may_start(run, projection)
         if not may:
             return Outcome("waits", halt=self.halt(package.id, "budget", reason, "check the budget, then dirigent approve"))
+        reason = self._envelope_limits(projection)
+        if reason:
+            return Outcome("waits", halt=self.halt(package.id, "budget", reason,
+                                                    "check the envelope, then dirigent approve"))
 
         assignment = Assignment(
             step=step, project=self.project.name, package=package.id, stage=stage.name, role=role, text=text,

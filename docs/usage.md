@@ -526,6 +526,18 @@ demo` the daily report.
 `$DIRIGENT_HOME/envelopes/demo.json` (example in `dirigent/envelope.py`). An
 assignment outside the envelope waits for you with a question.
 
+Three limits of the envelope are checked before every step, also in the middle of a package:
+
+- `budget_total`: cost of all unattended runs under this envelope, over all nights. Every
+  change of the file is a new approval; the total then counts from zero.
+- `budget_day`: cost of all steps of the project on one day (UTC), attended ones included.
+  `null` means no daily limit.
+- `max_duration_minutes`: duration of one unattended run, or of a whole night.
+
+If a limit is reached, the estimate for the next step does not fit or a step had no known cost, the
+package waits with the reason `budget`. A step that already works may finish, so the
+actual cost can be above the limit by the part a step costs more than estimated.
+
 The envelope must name `isolation` (DI-37). A worktree only separates files;
 otherwise the network, the keys and the rest of the machine would be reachable for the executor.
 
@@ -602,7 +614,7 @@ dirigent night                              # what the scheduler calls
 
 `dirigent night` runs per project only with an approval envelope, skips projects with an
 emergency stop and starts at most `schedule.packages` packages (default 3), as long as
-the maximum duration and the daily budget of the envelope suffice. In the morning the daily report is in
+the maximum duration, the total budget and the daily budget of the envelope suffice. In the morning the daily report is in
 `docs/flow/reports/<date>.md` and the overview `board.html` in the Dirigent's
 folder. With `"schedule": {"mirroring": true}` the state is then mirrored into the GitHub project,
 with `"schedule": {"off": true}` a project stays untouched at night.
