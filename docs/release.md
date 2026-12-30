@@ -3,15 +3,15 @@
 The tag starts the build. Tagging and publishing are done by the maintainer; the workflow only
 creates a draft (`.github/workflows/release.yml`, DI-88).
 
-1. In a pull request, rename `## [Unreleased]` in `CHANGELOG.md` to `## [1.1.0] – YYYY-MM-DD` and put an
+1. In a pull request, rename `## [Unreleased]` in `CHANGELOG.md` to `## [1.2.0] – YYYY-MM-DD` and put an
    empty `## [Unreleased]` above it. The version in `pyproject.toml` and `dirigent/__init__.py` has
    already risen with the first changed shipped file (`python tools/version_check.py` compares them).
 2. Merge it to `main` when the CI is green, then check and tag that commit:
 
    ```bash
    git switch main && git pull --ff-only
-   python tools/version_check.py --tag v1.1.0
-   git tag -a v1.1.0 -m "v1.1.0" && git push origin v1.1.0
+   python tools/version_check.py --tag v1.2.0
+   git tag -a v1.2.0 -m "v1.2.0" && git push origin v1.2.0
    ```
 
 3. The workflow checks that the tag matches the version, that the changelog has a dated section and that the

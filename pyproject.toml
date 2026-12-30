@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dirigent"
-version = "1.1.0"
+version = "1.2.0"
 description = "Thin program that steers the flow from the idea to the review across several models and programs."
 readme = "README.md"
 requires-python = ">=3.11"

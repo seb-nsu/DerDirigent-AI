@@ -41,7 +41,7 @@ with a new major version or with an automatic migration; format changes are alwa
 - Story and criteria from GitHub issues and the file names in the list of callers now stand in the data frame of the assignment;
   until now a hidden instruction there looked like part of the assignment. `dirigent issues` reports such passages (DI-86).
 - Version check (DI-87): `python tools/version_check.py`. In the CI a pull request fails when a shipped file changed but the
-  version did not rise. The version is now 1.1.0.
+  version did not rise. The version is now 1.2.0 (1.1.0 was never released).
 - A pushed tag `v1.2.3` starts the build and creates a draft of the release (DI-88); steps in `docs/release.md`.
 - `docs/backlog.csv` names per item the tests that prove its status, the real release and what is missing; a test checks
   that they exist. DI-17 is now `partly`: `budget_total` of the envelope is required but not enforced. New tests for
