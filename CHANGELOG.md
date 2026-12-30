@@ -8,6 +8,7 @@ with a new major version or with an automatic migration; format changes are alwa
 
 ### Changed
 
+- The executor image uses Node 24 (long-term support until April 2028) instead of Node 22. Rebuild the image to use it.
 - CI: every action is pinned to a full commit with the version as a comment; a test keeps it that way.
 - CI uses fewer Actions minutes: one run per change, stale runs are cancelled, macOS and Windows
   only on main, weekly and on request.

@@ -10,8 +10,7 @@ updates:
   - package-ecosystem: pip
     directories: ["/"]
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "05:00"
       timezone: Europe/Berlin
     labels: [dependencies]
@@ -45,3 +44,8 @@ updates:
     labels: [dependencies]
     commit-message:
       prefix: docker
+    # Only long-term support versions of Node, raised by hand; Dependabot would also propose
+    # short-lived odd versions.
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]
